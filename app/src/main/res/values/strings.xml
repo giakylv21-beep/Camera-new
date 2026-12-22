@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">50mm</string>
+    <string name="tagline_50mm">Học chụp ảnh qua từng khung hình</string>
+    <string name="nav_camera">Máy ảnh</string>
+    <string name="nav_film_roll">Cuộn phim</string>
+    <string name="nav_inspiration">Cảm hứng</string>
+    <string name="nav_settings">Cài đặt</string>
+    <string name="camera_permission_title">Cấp quyền Camera cho 50mm</string>
+    <string name="camera_permission_desc">50mm cần quyền camera để hiển thị khung ngắm cơ học và hướng dẫn bố cục AI theo thời gian thực.</string>
+    <string name="camera_permission_grant">Mở khung ngắm</string>
+    <string name="pick_photo_analyze">Chọn ảnh từ thư viện</string>
+    <string name="shutter_cd">Nút chụp cơ học</string>
+    <string name="advance_lever_cd">Cần gạt lên phim</string>
+    <string name="switch_camera_cd">Đổi camera trước sau</string>
+    <string name="share_qr_title">Chia sẻ &amp; Tải ứng dụng 50mm</string>
+</resources>

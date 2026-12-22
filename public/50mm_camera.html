@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141513" />
+  <title>50mm — Máy ảnh bố cục RAW</title>
+  <style>
+    :root {
+      --bg-graphite: #1d1f1c;
+      --bg-panel: #151614;
+      --bezel-emerald-1: #28b463;
+      --bezel-emerald-2: #145a32;
+      --bezel-emerald-3: #1e8449;
+      --bezel-emerald-4: #114d2a;
+      --brass-gold: #e5a93c;
+      --optical-mint: #2ecc71;
+      --rangefinder-red: #d93829;
+      --ivory: #f5efe6;
+      --muted: #8a8d85;
+      --seam-dark: #0a0b09;
+      --seam-light: #43463f;
+      --grid-color: #e6e4dc;
+      --grid-opacity: 0.72;
+      --grid-width: 1.1;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0d0e0c;
+      color: var(--ivory);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Matte graphite body noise background */
+    .graphite-bg {
+      background-color: #1f211e;
+      background-image:
+        radial-gradient(rgba(255,255,255,0.03) 1px, transparent 0),
+        radial-gradient(rgba(0,0,0,0.22) 1px, transparent 0),
+        linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.28) 100%);
+      background-size: 4px 4px, 5px 5px, 100% 100%;
+      background-position: 0 0, 2px 2px, 0 0;
+    }
+
+    /* Pebble-grain leather texture */
+    .leather-bg {
+      background-color: #141513;
+      background-image:
+        radial-gradient(circle at 25% 30%, rgba(255,255,255,0.075) 0 1.4px, transparent 2px),
+        radial-gradient(circle at 75% 70%, rgba(0,0,0,0.6) 0 1.8px, transparent 2.4px),
+        radial-gradient(circle at 60% 20%, rgba(255,255,255,0.05) 0 1.2px, transparent 1.9px),
+        radial-gradient(circle at 15% 80%, rgba(0,0,0,0.45) 0 1.6px, transparent 2.2px);
+      background-size: 9px 9px, 11px 11px, 7px 7px, 10px 10px;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      width: 100%;
+      height: 100%;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* ══════════════════════════════════════════════════
+       CAMERA BODY: PORTRAIT (default)
+       ══════════════════════════════════════════════════ */
+    #screen-camera {
+      flex-direction: column;
+    }
+
+    .camera-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(10px + var(--safe-top)) 20px 8px 20px;
+      flex-shrink: 0;
+    }
+
+    .brand-50mm {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      font-size: 26px;
+      letter-spacing: 0.8px;
+      color: #10110f;
+      text-shadow: 1px 1px 0 #484b44, -0.5px -0.5px 0 rgba(0,0,0,0.6);
+      line-height: 1;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .roll-indicator {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: #7d8078;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pill-settings-btn {
+      width: 48px;
+      height: 30px;
+      border-radius: 15px;
+      border: 1px solid #494c45;
+      background: linear-gradient(180deg, #0b0c0a, #2c2e2a);
+      padding: 2.5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pill-settings-btn-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #3c3e39, #1f201d);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #b8bbb4;
+    }
+
+    .pill-settings-btn:active .pill-settings-btn-inner {
+      transform: scale(0.94);
+    }
+
+    /* Emerald-bezel viewfinder wrapper */
+    .vf-outer-wrap {
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      padding: 2px 18px;
+      position: relative;
+      display: flex;
+    }
+
+    .vf-ticks-left, .vf-ticks-right {
+      position: absolute;
+      width: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .vf-ticks-left { left: 4px; top: 26px; }
+    .vf-ticks-right { right: 4px; bottom: 26px; }
+    .vf-tick {
+      height: 2px;
+      background: #0e0f0d;
+      box-shadow: 0 1px 0 #4a4d46;
+      border-radius: 1px;
+    }
+
+    .emerald-bezel {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 18px;
+      padding: 2.5px;
+      background: linear-gradient(135deg, var(--bezel-emerald-1), var(--bezel-emerald-2), var(--bezel-emerald-3), var(--bezel-emerald-4));
+      box-shadow:
+        0 2px 14px rgba(0,0,0,0.65),
+        inset 0 1px 1px rgba(255,255,255,0.22);
+      display: flex;
+    }
+
+    .bezel-frame {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 16px;
+      background: #10110f;
+      padding: 8px;
+      display: flex;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.85);
+    }
+
+    .screw {
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #3a3d37, #0a0b09);
+      border: 0.6px solid #242622;
+      z-index: 4;
+      pointer-events: none;
+    }
+    .screw.tl { top: 4px; left: 4px; }
+    .screw.tr { top: 4px; right: 4px; }
+    .screw.bl { bottom: 4px; left: 4px; }
+    .screw.br { bottom: 4px; right: 4px; }
+
+    .viewfinder {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 10px;
+      background: #070707;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #cam-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform-origin: center center;
+      transition: filter 0.12s ease;
+    }
+
+    #cam-video.mirrored {
+      transform: scaleX(-1);
+    }
+
+    #grid-canvas, #hist-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    #shutter-flash {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.08s ease;
+      z-index: 20;
+    }
+    #shutter-flash.flash { opacity: 0.82; }
+
+    /* Top-right 4 square quick buttons inside viewfinder */
+    .vf-quick-row {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      gap: 4px;
+      z-index: 8;
+    }
+
+    .vf-sq-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(14, 15, 13, 0.72);
+      backdrop-filter: blur(6px);
+      color: #f3f3f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14), 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .vf-sq-btn:active { transform: scale(0.92); }
+    .vf-sq-btn.raw-tag { color: #ffd166; letter-spacing: 0.3px; }
+
+    /* Pro histogram box */
+    .hist-box {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 82px;
+      height: 34px;
+      border-radius: 7px;
+      background: rgba(14,14,12,0.68);
+      border: 1px solid rgba(255,255,255,0.14);
+      padding: 3px;
+      z-index: 8;
+      display: none;
+    }
+    .hist-box.show { display: block; }
+
+    /* Electronic leveler */
+    .leveler {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 110px;
+      height: 2px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 6;
+      display: none;
+    }
+    .leveler.show { display: block; }
+    .leveler-line {
+      width: 100%;
+      height: 1.5px;
+      background: rgba(245,239,230,0.65);
+      transition: transform 0.08s linear, background 0.15s ease;
+    }
+    .leveler-line.locked {
+      background: var(--optical-mint);
+      box-shadow: 0 0 8px var(--optical-mint);
+    }
+
+    /* Bottom zoom + micro-coaching stack inside viewfinder */
+    .vf-bottom-stack {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 9;
+      pointer-events: none;
+    }
+
+    .zoom-capsule {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(14, 15, 13, 0.84);
+      border: 1px solid rgba(255,255,255,0.2);
+      backdrop-filter: blur(8px);
+      pointer-events: auto;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      pointer-events: none;
+    }
+    .zoom-capsule.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .zoom-pill {
+      min-width: 34px;
+      height: 28px;
+      border-radius: 14px;
+      border: none;
+      background: transparent;
+      color: #d6d4cd;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 7px;
+      font-variant-numeric: tabular-nums;
+    }
+    .zoom-pill.active {
+      background: var(--brass-gold);
+      color: #191200;
+    }
+
+    .coach-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      max-width: 100%;
+    }
+
+    .chip-hud {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 16px;
+      background: rgba(14, 14, 12, 0.66);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: var(--ivory);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+      backdrop-filter: blur(6px);
+    }
+    .chip-hud.locked {
+      background: rgba(46,204,113,0.9);
+      color: #0b1910;
+      border-color: var(--optical-mint);
+    }
+    .chip-hud .dot-gold { color: var(--brass-gold); }
+
+    /* Camera permission / fallback overlay */
+    .cam-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+      background: radial-gradient(circle at center, #1b1d19 0%, #090908 100%);
+      z-index: 5;
+      gap: 10px;
+    }
+    .cam-fallback.hidden { display: none; }
+    .cam-fallback h3 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--ivory);
+      font-weight: 600;
+    }
+    .cam-fallback p {
+      margin: 0;
+      font-size: 12px;
+      color: #a9a69d;
+      max-width: 260px;
+      line-height: 1.45;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+    .btn-gold {
+      background: var(--brass-gold);
+      color: #1a1200;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--brass-gold);
+      border: 1px solid var(--brass-gold);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Status toast inside viewfinder */
+    .vf-toast {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(20, 19, 16, 0.92);
+      border: 1px solid rgba(229,169,60,0.75);
+      color: var(--ivory);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 12px;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      text-align: center;
+      max-width: 85%;
+    }
+    .vf-toast.show { opacity: 1; }
+
+    /* Control Deck (portrait bottom) */
+    .control-deck {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 16px 10px 16px;
+    }
+
+    .deck-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .gallery-btn {
+      width: 74px;
+      height: 48px;
+      border-radius: 10px;
+      border: none;
+      padding: 2.5px;
+      background: linear-gradient(180deg, #0a0a09, #2b2d29);
+      cursor: pointer;
+      display: flex;
+    }
+    .gallery-btn-inner {
+      flex: 1;
+      border-radius: 8px;
+      border: 1px solid #4a4d46;
+      background: linear-gradient(180deg, #363834, #20211e);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #777a72;
+    }
+    .gallery-btn-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .deck-center-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .circle-recess-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      padding: 3px;
+      background: linear-gradient(180deg, #0a0a09, #2e302c);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .circle-recess-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 1px solid #4b4e47;
+      background: radial-gradient(circle at 50% 45%, #3e403b, #1a1b19);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #dde0da;
+      transition: transform 0.1s ease, border-color 0.2s ease;
+    }
+    .circle-recess-btn:active .circle-recess-inner { transform: scale(0.92); }
+    .circle-recess-btn.active .circle-recess-inner {
+      border-color: var(--brass-gold);
+      color: var(--brass-gold);
+    }
+
+    /* Mountain / Person tactile focal switch */
+    .scene-switch {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .scene-switch-labels {
+      width: 68px;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 5px;
+      color: #7c8077;
+      font-size: 11px;
+    }
+    .scene-switch-labels .active { color: #e2e4de; }
+    .scene-track {
+      position: relative;
+      width: 68px;
+      height: 22px;
+      border-radius: 11px;
+      background: linear-gradient(180deg, #0b0c0a, #242623);
+      border: 1px solid #3e403b;
+    }
+    .scene-knob {
+      position: absolute;
+      top: 1px;
+      left: 2px;
+      width: 34px;
+      height: 18px;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #c8cbc5, #696c66, #a2a59e);
+      border: 0.7px solid #dde0d9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2.5px;
+      transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.5, 1);
+    }
+    .scene-knob.tele { transform: translateX(28px); }
+    .scene-knob i {
+      width: 1.2px;
+      height: 8px;
+      background: #3d3f3b;
+      display: block;
+    }
+
+    /* Bottom Shutter Row */
+    .deck-shutter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pill-shutter {
+      width: 136px;
+      height: 62px;
+      border-radius: 31px;
+      border: none;
+      padding: 3.5px;
+      background: linear-gradient(180deg, #0a0a0a, #323431);
+      cursor: pointer;
+      display: flex;
+      transition: transform 0.1s ease;
+    }
+    .pill-shutter:active { transform: scale(0.94); }
+    .pill-shutter-rim {
+      flex: 1;
+      border-radius: 27px;
+      padding: 3px;
+      background: linear-gradient(180deg, #d7dad4, #5a5d57, #c2c5bf);
+      display: flex;
+    }
+    .pill-shutter-pad {
+      flex: 1;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.65);
+    }
+    .shutter-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #f0f2ec, #4f524c 70%, #1d1e1b);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.75);
+    }
+
+    /* Ergonomic bottom pebble-leather grip */
+    .portrait-grip {
+      flex-shrink: 0;
+      height: calc(38px + var(--safe-bottom));
+      width: 100%;
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      border-top: 2px solid #2b2d28;
+      box-shadow: inset 0 3px 10px rgba(0,0,0,0.75), 0 -4px 10px rgba(0,0,0,0.5);
+    }
+
+    /* Vertical right-side leather grip (only visible in landscape) */
+    .landscape-grip {
+      display: none;
+      flex-shrink: 0;
+      width: calc(20px + var(--safe-right));
+      height: 100%;
+      border-top-left-radius: 18px;
+      border-bottom-left-radius: 18px;
+      border-left: 2px solid #2b2d28;
+      box-shadow: inset 3px 0 10px rgba(0,0,0,0.75), -4px 0 10px rgba(0,0,0,0.5);
+    }
+
+    /* ══════════════════════════════════════════════════
+       CAMERA BODY: LANDSCAPE (UNIFIED SAME SKIN!)
+       Matches portrait matte graphite + emerald bezel + pill shutter + leather grip
+       ══════════════════════════════════════════════════ */
+    .deck-landscape-header { display: none; }
+    .deck-roll-vertical { display: none; }
+    .deck-shutter-side-left { display: flex; align-items: center; }
+    .deck-shutter-side-right { width: 44px; display: flex; justify-content: flex-end; }
+
+    @media (orientation: landscape) and (max-height: 600px) {
+      #screen-camera {
+        flex-direction: row;
+        padding-left: var(--safe-left);
+      }
+      .camera-header { display: none; }
+      .vf-ticks-left, .vf-ticks-right { display: none; }
+      .portrait-grip { display: none; }
+      .landscape-grip { display: block; }
+
+      .vf-outer-wrap {
+        padding: calc(8px + var(--safe-top)) 6px calc(8px + var(--safe-bottom)) 10px;
+      }
+
+      .control-deck {
+        width: 158px;
+        height: 100%;
+        padding: calc(8px + var(--safe-top)) 8px calc(8px + var(--safe-bottom)) 6px;
+        justify-content: space-evenly;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .deck-landscape-header {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 4px;
+      }
+      .deck-landscape-header .brand-50mm { font-size: 19px; }
+
+      .deck-top-row {
+        width: 100%;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .deck-gallery-line {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 2px;
+      }
+      .deck-roll-vertical {
+        display: block;
+        font-size: 10px;
+        font-weight: 600;
+        color: #7d8078;
+        text-align: right;
+        line-height: 1.3;
+        font-variant-numeric: tabular-nums;
+      }
+      .deck-center-icons {
+        width: 100%;
+        justify-content: space-evenly;
+        gap: 4px;
+      }
+      .circle-recess-btn { width: 40px; height: 40px; }
+
+      .deck-shutter-side-left, .deck-shutter-side-right { display: none; }
+      .deck-shutter-row { justify-content: center; width: 100%; }
+      .pill-shutter { width: 136px; height: 58px; }
+    }
+
+    /* Manual landscape preview class for desktop testing */
+    body.force-landscape #screen-camera { flex-direction: row; }
+    body.force-landscape .camera-header,
+    body.force-landscape .vf-ticks-left,
+    body.force-landscape .vf-ticks-right,
+    body.force-landscape .portrait-grip { display: none; }
+    body.force-landscape .landscape-grip { display: block; }
+    body.force-landscape .vf-outer-wrap { padding: 10px 6px 10px 12px; }
+    body.force-landscape .control-deck {
+      width: 162px;
+      height: 100%;
+      padding: 10px 8px;
+      justify-content: space-evenly;
+      align-items: center;
+      gap: 4px;
+    }
+    body.force-landscape .deck-landscape-header {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+    body.force-landscape .deck-landscape-header .brand-50mm { font-size: 19px; }
+    body.force-landscape .deck-top-row { width: 100%; flex-direction: column; gap: 8px; }
+    body.force-landscape .deck-gallery-line {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+    }
+    body.force-landscape .deck-roll-vertical {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: #7d8078;
+      text-align: right;
+      line-height: 1.3;
+    }
+    body.force-landscape .deck-center-icons { width: 100%; justify-content: space-evenly; }
+    body.force-landscape .deck-shutter-side-left,
+    body.force-landscape .deck-shutter-side-right { display: none; }
+    body.force-landscape .deck-shutter-row { justify-content: center; width: 100%; }
+
+    /* Non-landscape wrapper tweak for gallery line */
+    .deck-gallery-line { display: flex; align-items: center; gap: 8px; }
+
+    /* ══════════════════════════════════════════════════
+       TOGGLEABLE TOOLBAR (HIDDEN BY DEFAULT ON CAMERA)
+       ══════════════════════════════════════════════════ */
+    .toolbar-drawer {
+      position: fixed;
+      left: 50%;
+      bottom: calc(14px + var(--safe-bottom));
+      transform: translate(-50%, 140%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 26px;
+      background: rgba(20, 21, 19, 0.94);
+      border: 1px solid rgba(255,255,255,0.16);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+      z-index: 60;
+      transition: transform 0.28s cubic-bezier(0.25, 1.15, 0.4, 1);
+    }
+    .toolbar-drawer.open { transform: translate(-50%, 0); }
+
+    .nav-tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 68px;
+      height: 48px;
+      border-radius: 18px;
+      border: none;
+      background: transparent;
+      color: #a4a29a;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0 8px;
+    }
+    .nav-tab.active {
+      background: rgba(229,169,60,0.18);
+      color: var(--brass-gold);
+    }
+
+    /* ══════════════════════════════════════════════════
+       SECONDARY SCREENS (FILM ROLL / INSPIRATION / SETTINGS)
+       ══════════════════════════════════════════════════ */
+    .sub-screen {
+      flex-direction: column;
+      background: #141513;
+      padding-bottom: calc(82px + var(--safe-bottom));
+    }
+
+    .sub-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(14px + var(--safe-top)) 16px 12px 16px;
+      background: #1b1c19;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+    }
+    .sub-topbar h2 {
+      margin: 0;
+      font-size: 18px;
+      font-family: Georgia, serif;
+      font-weight: 600;
+      color: var(--ivory);
+    }
+    .sub-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 16px 24px 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Film Roll Grid */
+    .roll-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 10px;
+    }
+    .frame-card {
+      background: #1f201d;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08);
+      cursor: pointer;
+    }
+    .frame-card img {
+      width: 100%;
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      display: block;
+    }
+    .frame-meta {
+      padding: 8px;
+      font-size: 10px;
+      color: #b7b5ad;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Inspiration Cards */
+    .chip-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .chip-strip::-webkit-scrollbar { display: none; }
+    .filter-chip {
+      flex-shrink: 0;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: #222420;
+      color: #d6d3cb;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-chip.active {
+      background: var(--brass-gold);
+      color: #191200;
+      border-color: var(--brass-gold);
+    }
+
+    .insp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .insp-card {
+      background: #1c1e1a;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      flex-direction: column;
+    }
+    .insp-art {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: #111;
+      overflow: hidden;
+    }
+    .insp-art svg { width: 100%; height: 100%; display: block; }
+    .insp-badge {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(12,13,11,0.82);
+      border: 1px solid rgba(229,169,60,0.5);
+      color: var(--brass-gold);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .insp-lens-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(12,13,11,0.82);
+      color: var(--ivory);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .insp-body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .insp-title { font-size: 14px; font-weight: 700; color: var(--ivory); margin: 0; }
+    .insp-sub { font-size: 11px; color: #9c9a92; margin: 0; }
+    .insp-points { margin: 4px 0 6px 0; padding-left: 16px; font-size: 11.5px; color: #ccc9c0; line-height: 1.45; }
+    .insp-actions { display: flex; gap: 8px; margin-top: auto; }
+
+    /* Settings groups */
+    .setting-card {
+      background: #1d1f1b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .setting-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--brass-gold);
+      margin: 0;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--ivory);
+    }
+
+    /* Quick controls bottom sheet modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.62);
+      z-index: 80;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 540px;
+      max-height: 82vh;
+      overflow-y: auto;
+      background: #1c1e1b;
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid rgba(255,255,255,0.14);
+      padding: 14px 18px calc(20px + var(--safe-bottom)) 18px;
+      color: var(--ivory);
+    }
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255,255,255,0.22);
+      margin: 0 auto 12px auto;
+    }
+    .sheet-section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #96948c;
+      margin: 12px 0 6px 0;
+      font-weight: 700;
+    }
+    .sheet-slider {
+      width: 100%;
+      accent-color: var(--brass-gold);
+    }
+
+    /* Photo viewer modal */
+    .viewer-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.92);
+      z-index: 90;
+      display: none;
+      flex-direction: column;
+      padding: calc(14px + var(--safe-top)) 16px calc(18px + var(--safe-bottom)) 16px;
+    }
+    .viewer-modal.open { display: flex; }
+    .viewer-img-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .viewer-img-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 10px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.7);
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ══════════════════════════════════════════════════
+       SCREEN 1: CAMERA VIEWFINDER
+       ══════════════════════════════════════════════════ -->
+  <section id="screen-camera" class="screen active graphite-bg">
+
+    <!-- Portrait Top Header -->
+    <header class="camera-header">
+      <div class="brand-50mm">50mm</div>
+      <div class="header-right">
+        <span class="roll-indicator" id="roll-counter-top">R1 · 00/36</span>
+        <button class="pill-settings-btn" id="btn-open-sheet-top" aria-label="Mở bảng thông số">
+          <span class="pill-settings-btn-inner">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.02 7.02 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94 0 .31.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.13-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Emerald-bezel Viewfinder -->
+    <div class="vf-outer-wrap">
+      <div class="vf-ticks-left">
+        <div class="vf-tick"></div><div class="vf-tick"></div><div class="vf-tick"></div><div class="vf-tick"></div><div class="vf-tick"></div>
+      </div>
+      <div class="vf-ticks-right">
+        <div class="vf-tick"></div><div class="vf-tick"></div><div class="vf-tick"></div><div class="vf-tick"></div><div class="vf-tick"></div>
+      </div>
+
+      <div class="emerald-bezel">
+        <div class="bezel-frame">
+          <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
+          <div class="viewfinder" id="viewfinder">
+            <video id="cam-video" playsinline autoplay muted></video>
+            <canvas id="grid-canvas"></canvas>
+            <div class="hist-box" id="hist-box"><canvas id="hist-canvas"></canvas></div>
+            <div class="leveler" id="leveler"><div class="leveler-line" id="leveler-line"></div></div>
+
+            <!-- 4 unified square quick buttons (portrait & landscape) -->
+            <div class="vf-quick-row">
+              <button class="vf-sq-btn" id="btn-aspect" title="Tỉ lệ khung hình">3:4</button>
+              <button class="vf-sq-btn" id="btn-ev" title="Bù trừ sáng EV">☀</button>
+              <button class="vf-sq-btn" id="btn-grid-sq" title="Đổi lưới bố cục">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2"/>
+                  <line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>
+                  <line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/>
+                </svg>
+              </button>
+              <button class="vf-sq-btn raw-tag" id="btn-raw" title="RAW thuần cảm biến — mở thông số">RAW</button>
+            </div>
+
+            <!-- Bottom zoom capsule (auto-hide) + coaching row -->
+            <div class="vf-bottom-stack">
+              <div class="zoom-capsule" id="zoom-capsule">
+                <button class="zoom-pill" data-zoom="0.5">0.5x</button>
+                <button class="zoom-pill active" data-zoom="1">1x</button>
+                <button class="zoom-pill" data-zoom="2">2x</button>
+                <button class="zoom-pill" data-zoom="3">3x</button>
+                <button class="zoom-pill" data-zoom="5">5x</button>
+              </div>
+              <div class="coach-row">
+                <button class="chip-hud" id="btn-ai-tip"><span class="dot-gold">✦</span> Gợi ý</button>
+                <button class="chip-hud" id="btn-grid-pill"><span id="tip-text">Quy tắc 1/3 · Chạm để đổi</span></button>
+              </div>
+            </div>
+
+            <div class="cam-fallback" id="cam-fallback">
+              <svg width="42" height="42" viewBox="0 0 24 24" fill="#e5a93c">
+                <path d="M9 3 7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/>
+              </svg>
+              <h3>Khung ngắm quang học 50mm</h3>
+              <p>Bật camera trình duyệt để ngắm chụp trực tiếp với lưới bố cục &amp; zoom 0.5x–5x (RAW), hoặc chọn ảnh từ máy.</p>
+              <div class="btn-row">
+                <button class="btn-gold" id="btn-start-cam">Bật Camera</button>
+                <button class="btn-outline" id="btn-import-photo">Chọn ảnh</button>
+              </div>
+              <input type="file" id="file-input" accept="image/*" hidden />
+            </div>
+
+            <div id="shutter-flash"></div>
+            <div class="vf-toast" id="vf-toast"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Matte Graphite Control Deck -->
+    <div class="control-deck">
+      <!-- Landscape-only header inside right deck -->
+      <div class="deck-landscape-header">
+        <div class="brand-50mm">50mm</div>
+        <button class="pill-settings-btn" id="btn-open-sheet-land" aria-label="Mở bảng thông số">
+          <span class="pill-settings-btn-inner">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.02 7.02 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94 0 .31.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.13-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <div class="deck-top-row">
+        <div class="deck-gallery-line">
+          <button class="gallery-btn" id="btn-open-roll-thumb" aria-label="Mở cuộn phim">
+            <span class="gallery-btn-inner" id="gallery-thumb-inner">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/>
+              </svg>
+            </span>
+          </button>
+          <div class="deck-roll-vertical" id="roll-counter-land">R1<br>00/36</div>
+        </div>
+
+        <div class="deck-center-icons">
+          <button class="circle-recess-btn" id="btn-flash" title="Đèn flash">
+            <span class="circle-recess-inner" id="flash-icon-wrap">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M17 10h-4l4-8H7v2.18l8.46 8.46L17 10zM3.27 3 2 4.27l5 5V13h3v9l3.58-6.14L17.73 20 19 18.73 3.27 3z"/>
+              </svg>
+            </span>
+          </button>
+
+          <button class="circle-recess-btn" id="btn-flip" title="Đổi camera trước/sau">
+            <span class="circle-recess-inner">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M20 5h-3.17L15 3H9L7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm-5 11.5V14H9v2.5L5.5 13 9 9.5V12h6V9.5l3.5 3.5-3.5 3.5z"/>
+              </svg>
+            </span>
+          </button>
+
+          <button class="circle-recess-btn" id="btn-toolbar-toggle" title="Mở/ẩn thanh công cụ">
+            <span class="circle-recess-inner" id="toolbar-icon-wrap">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M9 3 7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <!-- Mountain ↔ Person Focal Switch -->
+        <div class="scene-switch" id="scene-switch" title="Góc rộng / Chân dung 2x">
+          <div class="scene-switch-labels">
+            <span id="lbl-wide" class="active">▲</span>
+            <span id="lbl-tele">●</span>
+          </div>
+          <div class="scene-track">
+            <div class="scene-knob" id="scene-knob"><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shutter Row -->
+      <div class="deck-shutter-row">
+        <div class="deck-shutter-side-left">
+          <button class="circle-recess-btn" id="btn-rotate-preview" title="Xem thử xoay ngang/dọc">
+            <span class="circle-recess-inner">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M7.47 21.49C4.2 19.93 1.86 16.76 1.5 13H0c.51 6.16 5.66 11 11.95 11 .23 0 .44-.02.66-.03L8.8 20.15l-1.33 1.34zM12.05 0c-.23 0-.44.02-.66.04l3.81 3.81 1.33-1.33C19.8 4.07 22.14 7.24 22.5 11H24c-.51-6.16-5.66-11-11.95-11zM16 14h2V8a2 2 0 0 0-2-2h-6v2h6v6zm-8 2V4H6v2H4v2h2v8a2 2 0 0 0 2 2h8v2h2v-2h2v-2H8z"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+
+        <button class="pill-shutter" id="btn-shutter" aria-label="Chụp ảnh">
+          <span class="pill-shutter-rim">
+            <span class="pill-shutter-pad leather-bg">
+              <span class="shutter-dot"></span>
+              <span class="shutter-dot"></span>
+              <span class="shutter-dot"></span>
+            </span>
+          </span>
+        </button>
+
+        <div class="deck-shutter-side-right">
+          <span style="font-size:10px;color:#ffd166;font-weight:700;letter-spacing:0.6px;">RAW</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="portrait-grip leather-bg"></div>
+    <div class="landscape-grip leather-bg"></div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════
+       SCREEN 2: FILM ROLL
+       ══════════════════════════════════════════════════ -->
+  <section id="screen-roll" class="screen sub-screen">
+    <div class="sub-topbar">
+      <h2>Cuộn phim R1</h2>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="roll-count-badge" style="font-size:12px;color:#a4a29a;">0 ảnh</span>
+        <button class="btn-outline" id="btn-roll-clear" style="padding:5px 10px;font-size:11px;">Xóa tất cả</button>
+      </div>
+    </div>
+    <div class="sub-scroll">
+      <div class="roll-grid" id="roll-grid"></div>
+      <p id="roll-empty" style="text-align:center;color:#8a8d85;margin-top:48px;font-size:13px;">
+        Chưa có kiểu ảnh nào. Hãy quay lại máy ảnh để bấm chụp tấm RAW đầu tiên!
+      </p>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════
+       SCREEN 3: INSPIRATION GALLERY (14 GUIDES)
+       ══════════════════════════════════════════════════ -->
+  <section id="screen-inspiration" class="screen sub-screen">
+    <div class="sub-topbar">
+      <h2>Cảm hứng bố cục</h2>
+      <span style="font-size:11px;color:var(--brass-gold);font-weight:700;">14 mẫu · RAW</span>
+    </div>
+    <div class="sub-scroll">
+      <div class="chip-strip" id="insp-chips"></div>
+      <div class="insp-grid" id="insp-grid"></div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════
+       SCREEN 4: SETTINGS & SHARE
+       ══════════════════════════════════════════════════ -->
+  <section id="screen-settings" class="screen sub-screen">
+    <div class="sub-topbar">
+      <h2>Cài đặt 50mm</h2>
+      <span style="font-size:11px;color:#8a8d85;">Web HTML</span>
+    </div>
+    <div class="sub-scroll">
+      <div class="setting-card">
+        <p class="setting-title">Chế độ trải nghiệm</p>
+        <div class="setting-row">
+          <span>Cơ bản (Lưới tối giản)</span>
+          <input type="radio" name="expMode" value="BEGINNER" checked />
+        </div>
+        <div class="setting-row">
+          <span>Chuyên sâu (Histogram &amp; cân bằng)</span>
+          <input type="radio" name="expMode" value="PRO" />
+        </div>
+      </div>
+
+      <div class="setting-card">
+        <p class="setting-title">Lưới bố cục</p>
+        <div class="setting-row">
+          <span>Màu đường lưới</span>
+          <div style="display:flex;gap:8px;" id="grid-color-dots"></div>
+        </div>
+        <div class="setting-row">
+          <span>Độ mờ lưới</span>
+          <input type="range" class="sheet-slider" style="width:150px;" id="set-grid-opacity" min="0.3" max="1" step="0.05" value="0.72" />
+        </div>
+      </div>
+
+      <div class="setting-card">
+        <p class="setting-title">Chất lượng ảnh</p>
+        <p style="margin:0;font-size:12px;color:#c9c6be;line-height:1.5;">
+          <strong>RAW · Màu gốc cảm biến</strong> — Không áp bộ lọc màu hay giả lập film, giữ nguyên ánh sáng và màu sắc trung thực.
+        </p>
+      </div>
+
+      <div class="setting-card">
+        <p class="setting-title">Mở bản Android / Chia sẻ</p>
+        <p style="margin:0;font-size:11.5px;color:#9d9b93;word-break:break-all;">
+          https://ais-pre-wmjlzy4sngklldd7cculgw-95957524378.asia-southeast1.run.app
+        </p>
+        <div class="btn-row" style="justify-content:flex-start;">
+          <button class="btn-gold" id="btn-copy-link">Sao chép đường link</button>
+          <a class="btn-outline" href="https://ais-pre-wmjlzy4sngklldd7cculgw-95957524378.asia-southeast1.run.app" target="_blank" rel="noopener" style="text-decoration:none;">Mở web app</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════
+       HIDDEN TOGGLEABLE BOTTOM TOOLBAR
+       ══════════════════════════════════════════════════ -->
+  <nav class="toolbar-drawer" id="toolbar-drawer" aria-label="Thanh công cụ chính">
+    <button class="nav-tab active" data-screen="screen-camera">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3 7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>
+      <span>Máy ảnh</span>
+    </button>
+    <button class="nav-tab" data-screen="screen-roll">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+      <span>Cuộn phim</span>
+    </button>
+    <button class="nav-tab" data-screen="screen-inspiration">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-4 12.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26A7 7 0 0 0 12 2zm2 18h-4v1a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-1z"/></svg>
+      <span>Cảm hứng</span>
+    </button>
+    <button class="nav-tab" data-screen="screen-settings">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.02 7.02 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.13.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94 0 .31.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.13-.54 1.63-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+      <span>Cài đặt</span>
+    </button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════
+       CAMERA CONTROLS BOTTOM SHEET
+       ══════════════════════════════════════════════════ -->
+  <div class="modal-backdrop" id="controls-modal">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3 style="margin:0;font-size:16px;font-family:Georgia,serif;">Thông số máy ảnh</h3>
+        <button class="btn-outline" id="btn-close-sheet" style="padding:5px 12px;">Đóng</button>
+      </div>
+
+      <p class="sheet-section-title">Màu sắc</p>
+      <div style="background:#141612;border:1px solid rgba(255,209,102,0.3);border-radius:10px;padding:10px 12px;font-size:12px;color:#ffd166;font-weight:600;">
+        RAW · Màu gốc cảm biến (Không áp bộ lọc)
+      </div>
+
+      <p class="sheet-section-title">Thu phóng (0.5x – 5x): <span id="sheet-zoom-lbl" style="color:var(--brass-gold);">1.0x</span></p>
+      <input type="range" class="sheet-slider" id="sheet-zoom-slider" min="0.5" max="5" step="0.1" value="1" />
+
+      <p class="sheet-section-title">Bù trừ sáng EV: <span id="sheet-ev-lbl" style="color:var(--brass-gold);">0</span></p>
+      <input type="range" class="sheet-slider" id="sheet-ev-slider" min="-3" max="3" step="1" value="0" />
+
+      <p class="sheet-section-title">Tỉ lệ khung hình</p>
+      <div class="btn-row" style="justify-content:flex-start;" id="sheet-aspect-row"></div>
+
+      <p class="sheet-section-title">Lưới bố cục (8 kiểu)</p>
+      <div class="btn-row" style="justify-content:flex-start;" id="sheet-grid-row"></div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════
+       PHOTO VIEWER MODAL
+       ══════════════════════════════════════════════════ -->
+  <div class="viewer-modal" id="viewer-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <span id="viewer-meta" style="font-size:12px;color:#cfccc4;"></span>
+      <button class="btn-outline" id="btn-viewer-close" style="padding:6px 12px;">Đóng</button>
+    </div>
+    <div class="viewer-img-wrap">
+      <img id="viewer-img" alt="Ảnh đã chụp" />
+    </div>
+    <div class="btn-row" style="margin-top:12px;">
+      <button class="btn-gold" id="btn-viewer-download">Tải ảnh JPG</button>
+      <button class="btn-outline" id="btn-viewer-delete" style="border-color:#d93829;color:#ff8a7a;">Xóa ảnh</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ASPECTS = ['Full', '3:4', '16:9', '1:1'];
+  const GRIDS = [
+    { id: 'RULE_OF_THIRDS', label: 'Quy tắc 1/3', short: '1/3', tip: 'Đặt chủ thể tại 1/3 khung' },
+    { id: 'GOLDEN_RATIO', label: 'Tỷ lệ vàng', short: 'PHI', tip: 'Hướng mắt theo xoắn ốc vàng' },
+    { id: 'GOLDEN_TRIANGLES', label: 'Tam giác vàng', short: 'TRI', tip: 'Căn theo đường chéo & góc vuông' },
+    { id: 'LEADING_LINES', label: 'Đường dẫn', short: 'LINE', tip: 'Hạ thấp góc lấy đường dẫn' },
+    { id: 'DIAGONAL_DYNAMIC', label: 'Đường chéo động', short: 'DIAG', tip: 'Tạo chuyển động theo đường chéo' },
+    { id: 'SYMMETRY', label: 'Đối xứng', short: 'SYM', tip: 'Giữ chân trời thẳng chính giữa' },
+    { id: 'FRAME_IN_FRAME', label: 'Khung lồng', short: 'FRM', tip: 'Dùng cửa/vòm ôm lấy chủ thể' },
+    { id: 'CENTER_PORTRAIT', label: 'Chân dung tâm', short: 'PORT', tip: 'Đặt chủ thể ngay tâm khung' }
+  ];
+  const FLASH_MODES = ['OFF', 'AUTO', 'ON'];
+  const GRID_COLORS = ['#f5efe6', '#e5a93c', '#2ecc71', '#d93829'];
+  const INSP_CATS = ['Tất cả', 'Chân dung', 'Đường phố', 'Kiến trúc', 'Phong cảnh', 'Tĩnh vật'];
+
+  const INSPIRATIONS = [
+    { id: 'thirds', title: 'Ánh mắt giờ vàng trên phố cổ', author: 'Minh Khôi', rule: 'Quy tắc 1/3 & Khoảng thở', grid: 'RULE_OF_THIRDS', cat: 'Chân dung', zoom: 2.0, aspect: '3:4', fx: 0.67, fy: 0.34, style: 'portrait', points: ['Chủ thể đứng đúng trục dọc 1/3 bên phải.', 'Chừa khoảng thở (Lead Room) bên trái theo ánh nhìn.', 'Ánh sáng xiên giờ vàng tách viền chủ thể.'] },
+    { id: 'leading', title: 'Đường dẫn đá cuội hướng vòm cổng', author: 'Hải Yến', rule: 'Đường dẫn chữ S', grid: 'LEADING_LINES', cat: 'Đường phố', zoom: 1.0, aspect: '3:4', fx: 0.50, fy: 0.52, style: 'road', points: ['Hai mép vỉa hè uốn hình chữ S dẫn mắt về mái vòm.', 'Ánh đèn ấm tương phản bầu trời xanh chạng vạng.', 'Giữ hai mép khung sạch, không vật thể thừa.'] },
+    { id: 'golden', title: 'Xoắn ốc cầu thang đón nắng chiều', author: 'Tuấn Anh', rule: 'Xoắn ốc Fibonacci', grid: 'GOLDEN_RATIO', cat: 'Kiến trúc', zoom: 0.6, aspect: '3:4', fx: 0.54, fy: 0.62, style: 'spiral', points: ['Dùng 0.5x/0.6x để gom trọn vòng cong cầu thang.', 'Tay vịn ôm khít đường xoắn ốc về giếng trời.', 'Bóng nắng tạo nhịp điệu sáng tối rõ nét.'] },
+    { id: 'frame', title: 'Góc cà phê sáng qua ô cửa gỗ', author: 'Lan Phương', rule: 'Khung trong khung', grid: 'FRAME_IN_FRAME', cat: 'Tĩnh vật', zoom: 1.0, aspect: '3:4', fx: 0.52, fy: 0.66, style: 'window', points: ['Khung cửa gỗ tối tạo khung tự nhiên bao quanh.', 'Tách 3 lớp chiều sâu: bàn gỗ — cửa — sân nắng.', 'Đặt tách cà phê dọc đường 1/3 đáy ảnh.'] },
+    { id: 'symmetry', title: 'Phản chiếu đối xứng mặt hồ lúc chạng vạng', author: 'Đức Bảo', rule: 'Đối xứng gương', grid: 'SYMMETRY', cat: 'Phong cảnh', zoom: 1.0, aspect: '16:9', fx: 0.50, fy: 0.50, style: 'lake', points: ['Đường chân trời nằm chính giữa khung hình.', 'Hạ máy sát mặt nước cho phản chiếu sắc nét.', 'Giữ thước cân bằng về 0° trước khi bấm.'] },
+    { id: 'tri', title: 'Người bước trên cầu thang tam giác vàng', author: 'Quốc Huy', rule: 'Tam giác vàng', grid: 'GOLDEN_TRIANGLES', cat: 'Đường phố', zoom: 2.0, aspect: '3:4', fx: 0.34, fy: 0.58, style: 'stairs', points: ['Tay vịn chạy đúng đường chéo từ trái dưới lên phải trên.', 'Chờ chủ thể bước đúng giao điểm vuông góc.', 'Zoom 2x loại bỏ chi tiết rối hai bên.'] },
+    { id: 'diag', title: 'Nhịp điệu bóng nắng chéo buổi chiều', author: 'Thanh Tâm', rule: 'Đường chéo động', grid: 'DIAGONAL_DYNAMIC', cat: 'Đường phố', zoom: 3.0, aspect: '1:1', fx: 0.56, fy: 0.56, style: 'diagonal', points: ['Các mảng sáng tối cắt chéo tạo năng lượng mạnh.', 'Giảm EV -1 để bóng đổ sâu và sắc hơn.', 'Cắt tỉ lệ 1:1 đậm chất tối giản.'] },
+    { id: 'center', title: 'Chân dung ngược sáng khung cửa sổ', author: 'Ngọc Anh', rule: 'Chân dung tâm', grid: 'CENTER_PORTRAIT', cat: 'Chân dung', zoom: 2.0, aspect: '3:4', fx: 0.50, fy: 0.42, style: 'silhouette', points: ['Đặt chủ thể chính giữa khung cửa sáng.', 'Đo sáng vào nền sáng (EV -1/-2) tạo bóng nghệ thuật.', 'Zoom 2x hạn chế méo khuôn mặt.'] },
+    { id: 'minimal', title: 'Biển lặng & Không gian âm tối giản', author: 'Phương Thảo', rule: 'Khoảng trống tối giản', grid: 'RULE_OF_THIRDS', cat: 'Phong cảnh', zoom: 3.0, aspect: '3:4', fx: 0.67, fy: 0.34, style: 'sea', points: ['Chừa 70% bầu trời trống (Negative Space).', 'Hạ đường chân trời xuống trục 1/3 phía dưới.', 'Một điểm nhỏ làm neo thị giác hoàn hảo.'] },
+    { id: 'ultra', title: 'Ngước nhìn cao ốc góc siêu rộng', author: 'Hoàng Nam', rule: 'Phối cảnh hội tụ', grid: 'SYMMETRY', cat: 'Kiến trúc', zoom: 0.5, aspect: 'Full', fx: 0.50, fy: 0.45, style: 'towers', points: ['Chuyển góc siêu rộng 0.5x/0.6x tùy máy.', 'Đứng giữa khe các tòa nhà tạo đường hội tụ.', 'Dùng tỉ lệ Full tối đa chiều cao công trình.'] },
+    { id: 'flatlay', title: 'Góc bàn cà phê chụp thẳng từ trên xuống', author: 'Khánh Linh', rule: 'Tỷ lệ vàng Flatlay', grid: 'GOLDEN_RATIO', cat: 'Tĩnh vật', zoom: 1.0, aspect: '1:1', fx: 0.38, fy: 0.46, style: 'flatlay', points: ['Giữ điện thoại song song mặt bàn tránh méo.', 'Ly cà phê ở 1/3 trái, sổ tay ở góc đối diện.', 'RAW giữ nguyên sắc gỗ và ánh sáng cửa sổ.'] },
+    { id: 'night', title: 'Đường ray phố đêm & Đèn vàng hội tụ', author: 'Minh Quân', rule: 'Đường dẫn phố đêm', grid: 'LEADING_LINES', cat: 'Đường phố', zoom: 1.0, aspect: '16:9', fx: 0.50, fy: 0.42, style: 'night', points: ['Xoay ngang máy, chọn 16:9 kiểu điện ảnh.', 'Dùng ray/vạch đường hút mắt về cụm đèn xa.', 'Chạm khóa sáng vào vùng đèn tránh cháy.'] },
+    { id: 'mountains', title: 'Lớp núi xa gần lúc hoàng hôn', author: 'Trung Kiên', rule: 'Chiều sâu nhiều lớp', grid: 'RULE_OF_THIRDS', cat: 'Phong cảnh', zoom: 5.0, aspect: '16:9', fx: 0.68, fy: 0.28, style: 'mountains', points: ['Zoom xa 3x–5x nén không gian xếp lớp núi.', 'Chuyển sắc từ đậm (gần) sang nhạt (xa).', 'Đặt mặt trời gần giao điểm 1/3 trên phải.'] },
+    { id: 'arch', title: 'Bóng người qua vòm cổng nắng sớm', author: 'Mỹ Duyên', rule: 'Khung vòm ngược sáng', grid: 'FRAME_IN_FRAME', cat: 'Kiến trúc', zoom: 2.0, aspect: '3:4', fx: 0.50, fy: 0.66, style: 'arch', points: ['Tận dụng mái vòm tối làm khung tự nhiên.', 'Giữ tường tiền cảnh tối dẫn mắt vào ánh sáng.', 'Chờ chủ thể bước đúng giữa đáy vòm rồi chụp.'] }
+  ];
+
+  // App state
+  const state = {
+    aspectIdx: 1, // 3:4
+    gridIdx: 0,   // Rule of thirds
+    ev: 0,
+    zoom: 1.0,
+    flashIdx: 0,
+    useFront: false,
+    toolbarOpen: false,
+    expMode: 'BEGINNER',
+    gridColor: '#f5efe6',
+    gridOpacity: 0.72,
+    inspCat: 'Tất cả',
+    stream: null,
+    track: null,
+    hasHwZoom: false,
+    roll: [],
+    selectedFrameId: null,
+    zoomHideTimer: null,
+    audioCtx: null
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('fiftymm_roll_v1') || '[]');
+    if (Array.isArray(saved)) state.roll = saved;
+  } catch {}
+
+  const $ = id => document.getElementById(id);
+  const video = $('cam-video');
+  const gridCanvas = $('grid-canvas');
+  const histCanvas = $('hist-canvas');
+  const vf = $('viewfinder');
+
+  function toast(msg, ms = 1800) {
+    const el = $('vf-toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  function clickSound(freq = 900, dur = 0.04) {
+    try {
+      state.audioCtx = state.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = state.audioCtx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, ctx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + dur);
+      g.gain.setValueAtTime(0.18, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + dur);
+    } catch {}
+  }
+
+  function showZoomBar() {
+    const cap = $('zoom-capsule');
+    cap.classList.add('visible');
+    clearTimeout(state.zoomHideTimer);
+    state.zoomHideTimer = setTimeout(() => cap.classList.remove('visible'), 2400);
+  }
+
+  function applyZoom(z, announce = true) {
+    state.zoom = Math.max(0.5, Math.min(5.0, Math.round(z * 10) / 10));
+    if (state.hasHwZoom && state.track) {
+      try {
+        const caps = state.track.getCapabilities();
+        const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, state.zoom));
+        state.track.applyConstraints({ advanced: [{ zoom: clamped }] }).catch(() => {});
+      } catch {}
+    } else {
+      const mirror = state.useFront ? -1 : 1;
+      const cssScale = Math.max(1, state.zoom);
+      video.style.transform = `scale(${cssScale * mirror}, ${cssScale})`;
+    }
+    $('sheet-zoom-slider').value = state.zoom;
+    $('sheet-zoom-lbl').textContent = state.zoom.toFixed(1) + 'x';
+    document.querySelectorAll('.zoom-pill').forEach(btn => {
+      const val = parseFloat(btn.dataset.zoom);
+      btn.classList.toggle('active', Math.abs(val - state.zoom) < 0.2);
+    });
+    const isTele = state.zoom >= 1.5;
+    $('scene-knob').classList.toggle('tele', isTele);
+    $('lbl-wide').classList.toggle('active', !isTele);
+    $('lbl-tele').classList.toggle('active', isTele);
+    if (announce) {
+      showZoomBar();
+      if (navigator.vibrate) navigator.vibrate(10);
+    }
+  }
+
+  function applyEv() {
+    const b = 1 + state.ev * 0.14;
+    const c = 1 + state.ev * 0.03;
+    video.style.filter = `brightness(${b.toFixed(2)}) contrast(${c.toFixed(2)})`;
+    $('btn-ev').textContent = state.ev === 0 ? '☀' : (state.ev > 0 ? `+${state.ev}` : `${state.ev}`);
+    $('sheet-ev-slider').value = state.ev;
+    $('sheet-ev-lbl').textContent = state.ev > 0 ? `+${state.ev}` : `${state.ev}`;
+  }
+
+  function updateRollCounters() {
+    const n = String(state.roll.length).padStart(2, '0');
+    $('roll-counter-top').textContent = `R1 · ${n}/36`;
+    $('roll-counter-land').innerHTML = `R1<br>${n}/36`;
+    $('roll-count-badge').textContent = `${state.roll.length} ảnh`;
+    const thumb = $('gallery-thumb-inner');
+    if (state.roll.length > 0) {
+      thumb.innerHTML = `<img src="${state.roll[0].dataUrl}" alt="Ảnh mới nhất" />`;
+    } else {
+      thumb.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>`;
+    }
+  }
+
+  function saveRoll() {
+    try { localStorage.setItem('fiftymm_roll_v1', JSON.stringify(state.roll.slice(0, 24))); } catch {}
+    updateRollCounters();
+  }
+
+  // Camera startup
+  async function startCamera() {
+    if (state.stream) {
+      state.stream.getTracks().forEach(t => t.stop());
+      state.stream = null;
+      state.track = null;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast('Trình duyệt không hỗ trợ camera trực tiếp');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: state.useFront ? 'user' : 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      });
+      state.stream = stream;
+      state.track = stream.getVideoTracks()[0];
+      video.srcObject = stream;
+      video.classList.toggle('mirrored', state.useFront);
+      try {
+        const caps = state.track.getCapabilities ? state.track.getCapabilities() : {};
+        state.hasHwZoom = !!(caps && caps.zoom);
+      } catch { state.hasHwZoom = false; }
+      $('cam-fallback').classList.add('hidden');
+      applyZoom(state.zoom, false);
+      applyEv();
+      drawGrid();
+    } catch (err) {
+      $('cam-fallback').classList.remove('hidden');
+      toast('Không truy cập được camera. Có thể chọn ảnh từ máy.');
+    }
+  }
+
+  // Compute aspect crop rect inside viewfinder
+  function getCropRect(w, h, ratioStr) {
+    if (ratioStr === 'Full') return { x: 0, y: 0, w, h };
+    const [rw, rh] = ratioStr.split(':').map(Number);
+    const target = rw / rh;
+    const cur = w / h;
+    if (cur > target) {
+      const cw = h * target;
+      return { x: (w - cw) / 2, y: 0, w: cw, h };
+    }
+    const ch = w / target;
+    return { x: 0, y: (h - ch) / 2, w, h: ch };
+  }
+
+  // Draw live composition grid + aspect mask
+  function drawGrid() {
+    const rect = vf.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = window.devicePixelRatio || 1;
+    gridCanvas.width = rect.width * dpr;
+    gridCanvas.height = rect.height * dpr;
+    const ctx = gridCanvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, rect.width, rect.height);
+
+    const aspect = ASPECTS[state.aspectIdx];
+    const r = getCropRect(rect.width, rect.height, aspect);
+
+    // Mask outside aspect ratio
+    if (aspect !== 'Full') {
+      ctx.fillStyle = 'rgba(0,0,0,0.62)';
+      ctx.fillRect(0, 0, rect.width, r.y);
+      ctx.fillRect(0, r.y + r.h, rect.width, rect.height - (r.y + r.h));
+      ctx.fillRect(0, r.y, r.x, r.h);
+      ctx.fillRect(r.x + r.w, r.y, rect.width - (r.x + r.w), r.h);
+      ctx.strokeStyle = 'rgba(245,239,230,0.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    }
+
+    const g = GRIDS[state.gridIdx];
+    ctx.save();
+    ctx.strokeStyle = state.gridColor;
+    ctx.globalAlpha = state.gridOpacity;
+    ctx.lineWidth = 1.1;
+
+    const line = (x1, y1, x2, y2) => {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    };
+
+    if (g.id === 'RULE_OF_THIRDS') {
+      line(r.x + r.w/3, r.y, r.x + r.w/3, r.y + r.h);
+      line(r.x + 2*r.w/3, r.y, r.x + 2*r.w/3, r.y + r.h);
+      line(r.x, r.y + r.h/3, r.x + r.w, r.y + r.h/3);
+      line(r.x, r.y + 2*r.h/3, r.x + r.w, r.y + 2*r.h/3);
+      ctx.fillStyle = state.gridColor;
+      [[1/3,1/3],[2/3,1/3],[1/3,2/3],[2/3,2/3]].forEach(([px,py]) => {
+        ctx.beginPath(); ctx.arc(r.x + r.w*px, r.y + r.h*py, 2.5, 0, Math.PI*2); ctx.fill();
+      });
+    } else if (g.id === 'GOLDEN_RATIO') {
+      const p = 0.382;
+      line(r.x + r.w*p, r.y, r.x + r.w*p, r.y + r.h);
+      line(r.x + r.w*(1-p), r.y, r.x + r.w*(1-p), r.y + r.h);
+      line(r.x, r.y + r.h*p, r.x + r.w, r.y + r.h*p);
+      line(r.x, r.y + r.h*(1-p), r.x + r.w, r.y + r.h*(1-p));
+      // Stylized Fibonacci arc guide
+      ctx.beginPath();
+      ctx.arc(r.x + r.w*0.618, r.y + r.h*0.618, Math.min(r.w, r.h)*0.22, Math.PI, Math.PI*2.5);
+      ctx.stroke();
+    } else if (g.id === 'GOLDEN_TRIANGLES') {
+      line(r.x, r.y + r.h, r.x + r.w, r.y);
+      line(r.x, r.y, r.x + r.w*0.62, r.y + r.h*0.38);
+      line(r.x + r.w, r.y + r.h, r.x + r.w*0.38, r.y + r.h*0.62);
+    } else if (g.id === 'LEADING_LINES') {
+      const vx = r.x + r.w/2, vy = r.y + r.h*0.38;
+      line(vx, vy, r.x, r.y + r.h);
+      line(vx, vy, r.x + r.w, r.y + r.h);
+      line(vx, vy, r.x + r.w*0.2, r.y + r.h);
+      line(vx, vy, r.x + r.w*0.8, r.y + r.h);
+      ctx.beginPath(); ctx.arc(vx, vy, 4, 0, Math.PI*2); ctx.stroke();
+    } else if (g.id === 'DIAGONAL_DYNAMIC') {
+      line(r.x, r.y, r.x + r.w, r.y + r.h);
+      line(r.x + r.w, r.y, r.x, r.y + r.h);
+    } else if (g.id === 'SYMMETRY') {
+      line(r.x + r.w/2, r.y, r.x + r.w/2, r.y + r.h);
+      line(r.x, r.y + r.h/2, r.x + r.w, r.y + r.h/2);
+    } else if (g.id === 'FRAME_IN_FRAME') {
+      ctx.strokeRect(r.x + r.w*0.14, r.y + r.h*0.14, r.w*0.72, r.h*0.72);
+      ctx.setLineDash([4, 4]);
+      line(r.x, r.y, r.x + r.w*0.14, r.y + r.h*0.14);
+      line(r.x + r.w, r.y, r.x + r.w*0.86, r.y + r.h*0.14);
+      line(r.x, r.y + r.h, r.x + r.w*0.14, r.y + r.h*0.86);
+      line(r.x + r.w, r.y + r.h, r.x + r.w*0.86, r.y + r.h*0.86);
+    } else if (g.id === 'CENTER_PORTRAIT') {
+      const cx = r.x + r.w/2, cy = r.y + r.h*0.42;
+      ctx.beginPath(); ctx.ellipse(cx, cy, r.w*0.18, r.h*0.24, 0, 0, Math.PI*2); ctx.stroke();
+      line(cx - 10, cy, cx + 10, cy);
+      line(cx, cy - 10, cx, cy + 10);
+    }
+    ctx.restore();
+
+    $('btn-aspect').textContent = aspect;
+    $('tip-text').textContent = `${g.label} · ${g.tip}`;
+  }
+
+  // Capture photo (pure RAW canvas crop)
+  function capturePhoto() {
+    clickSound(620, 0.055);
+    if (navigator.vibrate) navigator.vibrate(25);
+    const flash = $('shutter-flash');
+    flash.classList.add('flash');
+    setTimeout(() => flash.classList.remove('flash'), 110);
+
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!vw || !vh) {
+      toast('Chưa có tín hiệu camera — hãy bấm "Bật Camera" hoặc "Chọn ảnh"');
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    const aspect = ASPECTS[state.aspectIdx];
+    const effZoom = state.hasHwZoom ? 1 : Math.max(1, state.zoom);
+    const zw = vw / effZoom, zh = vh / effZoom;
+    const zx = (vw - zw) / 2, zy = (vh - zh) / 2;
+    const cr = getCropRect(zw, zh, aspect);
+
+    canvas.width = Math.round(cr.w);
+    canvas.height = Math.round(cr.h);
+    const ctx = canvas.getContext('2d');
+    const b = 1 + state.ev * 0.14;
+    const c = 1 + state.ev * 0.03;
+    ctx.filter = `brightness(${b.toFixed(2)}) contrast(${c.toFixed(2)})`;
+    if (state.useFront) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
+    }
+    ctx.drawImage(video, zx + cr.x, zy + cr.y, cr.w, cr.h, 0, 0, canvas.width, canvas.height);
+
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const item = {
+      id: Date.now(),
+      dataUrl,
+      aspect,
+      zoom: state.zoom.toFixed(1) + 'x',
+      grid: GRIDS[state.gridIdx].label,
+      ts: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+    };
+    state.roll.unshift(item);
+    saveRoll();
+    renderRoll();
+    toast(`Đã lưu RAW · ${item.zoom} · ${item.aspect}`);
+  }
+
+  // Live histogram (Pro mode)
+  const histTmp = document.createElement('canvas');
+  histTmp.width = 48; histTmp.height = 27;
+  setInterval(() => {
+    if (state.expMode !== 'PRO' || !video.videoWidth) return;
+    const tctx = histTmp.getContext('2d');
+    tctx.drawImage(video, 0, 0, 48, 27);
+    const d = tctx.getImageData(0, 0, 48, 27).data;
+    const bins = new Array(24).fill(0);
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = (d[i]*0.299 + d[i+1]*0.587 + d[i+2]*0.114) / 256;
+      bins[Math.min(23, Math.floor(lum * 24))]++;
+    }
+    const max = Math.max(...bins, 1);
+    const ctx = histCanvas.getContext('2d');
+    histCanvas.width = 76; histCanvas.height = 28;
+    ctx.clearRect(0, 0, 76, 28);
+    ctx.fillStyle = 'rgba(229,169,60,0.85)';
+    bins.forEach((v, i) => {
+      const bh = (v / max) * 26;
+      ctx.fillRect(i * (76/24), 28 - bh, 2.4, bh);
+    });
+  }, 260);
+
+  // Device orientation leveler
+  window.addEventListener('deviceorientation', e => {
+    if (state.expMode !== 'PRO' || e.gamma == null) return;
+    const roll = Math.max(-25, Math.min(25, e.gamma));
+    const el = $('leveler-line');
+    el.style.transform = `rotate(${-roll}deg)`;
+    el.classList.toggle('locked', Math.abs(roll) < 1.8);
+  });
+
+  // Render Film Roll
+  function renderRoll() {
+    const grid = $('roll-grid');
+    grid.innerHTML = '';
+    $('roll-empty').style.display = state.roll.length ? 'none' : 'block';
+    state.roll.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'frame-card';
+      card.innerHTML = `<img src="${item.dataUrl}" alt="${item.grid}" /><div class="frame-meta"><span>${item.zoom} · ${item.aspect}</span><span>RAW · ${item.ts}</span></div>`;
+      card.onclick = () => openViewer(item);
+      grid.appendChild(card);
+    });
+  }
+
+  function openViewer(item) {
+    state.selectedFrameId = item.id;
+    $('viewer-img').src = item.dataUrl;
+    $('viewer-meta').textContent = `RAW · ${item.zoom} · ${item.aspect} · ${item.grid} · ${item.ts}`;
+    $('viewer-modal').classList.add('open');
+  }
+
+  // Generate SVG artwork for each of the 14 inspiration guides
+  function makeInspSvg(item) {
+    const palette = {
+      portrait: ['#3b2c20', '#8d5b34', '#f2b866'],
+      road: ['#1a2536', '#46546c', '#f0a756'],
+      spiral: ['#2a241d', '#6e5840', '#f3ce88'],
+      window: ['#1a1714', '#4d3a2c', '#f5dca8'],
+      lake: ['#1a2838', '#48607a', '#f2b678'],
+      stairs: ['#1d2023', '#52575e', '#dcd9d0'],
+      diagonal: ['#191918', '#524f49', '#e6c989'],
+      silhouette: ['#151a22', '#2d3a4b', '#f7cf86'],
+      sea: ['#253647', '#5e7e99', '#e6ebf0'],
+      towers: ['#16212c', '#3c5368', '#a9c7de'],
+      flatlay: ['#3a291e', '#6f4e37', '#f0e2ce'],
+      night: ['#111521', '#28324d', '#f5be5b'],
+      mountains: ['#222536', '#4e4866', '#f29f6d'],
+      arch: ['#181512', '#3a3027', '#f7d89c']
+    }[item.style] || ['#1c2228', '#3c4c5c', '#e5a93c'];
+
+    let art = '';
+    if (item.style === 'mountains') {
+      art = `<path d="M0 160 L50 110 L110 140 L170 85 L230 135 L320 95 L320 240 L0 240Z" fill="${palette[1]}"/>
+             <path d="M0 185 L80 130 L160 170 L240 120 L320 170 L320 240 L0 240Z" fill="${palette[0]}"/>
+             <circle cx="218" cy="68" r="22" fill="${palette[2]}"/>`;
+    } else if (item.style === 'spiral') {
+      art = `<circle cx="170" cy="145" r="88" fill="none" stroke="${palette[2]}" stroke-width="5" opacity="0.65"/>
+             <circle cx="170" cy="145" r="56" fill="none" stroke="${palette[2]}" stroke-width="4" opacity="0.8"/>
+             <circle cx="170" cy="145" r="26" fill="none" stroke="${palette[2]}" stroke-width="3"/>`;
+    } else if (item.style === 'lake') {
+      art = `<rect y="120" width="320" height="120" fill="${palette[0]}"/>
+             <circle cx="160" cy="120" r="30" fill="${palette[2]}" opacity="0.9"/>
+             <line x1="0" y1="120" x2="320" y2="120" stroke="#fff" stroke-opacity="0.45" stroke-width="1.5"/>
+             <path d="M110 120 L160 72 L210 120Z" fill="${palette[0]}" opacity="0.85"/>
+             <path d="M110 120 L160 168 L210 120Z" fill="${palette[1]}" opacity="0.45"/>`;
+    } else if (item.style === 'road' || item.style === 'night') {
+      art = `<path d="M160 95 Q110 140 140 175 T20 240 L300 240 Q180 170 160 95Z" fill="${palette[0]}"/>
+             <circle cx="160" cy="94" r="14" fill="${palette[2]}"/>
+             <line x1="160" y1="95" x2="10" y2="240" stroke="${palette[2]}" stroke-opacity="0.55" stroke-width="2"/>
+             <line x1="160" y1="95" x2="310" y2="240" stroke="${palette[2]}" stroke-opacity="0.55" stroke-width="2"/>`;
+    } else if (item.style === 'arch' || item.style === 'window' || item.style === 'silhouette') {
+      art = `<rect x="85" y="34" width="150" height="175" rx="${item.style==='arch'?75:6}" fill="${palette[2]}" opacity="0.92"/>
+             <circle cx="160" cy="118" r="18" fill="${palette[0]}"/>
+             <path d="M132 195 Q160 138 188 195Z" fill="${palette[0]}"/>`;
+    } else if (item.style === 'towers') {
+      art = `<polygon points="0,240 0,0 135,105" fill="${palette[0]}"/>
+             <polygon points="320,240 320,0 185,105" fill="${palette[0]}"/>
+             <polygon points="50,240 145,110 175,110 270,240" fill="${palette[1]}" opacity="0.6"/>`;
+    } else if (item.style === 'stairs' || item.style === 'diagonal') {
+      art = `<polygon points="0,240 320,0 320,240" fill="${palette[0]}"/>
+             <line x1="0" y1="240" x2="320" y2="0" stroke="${palette[2]}" stroke-width="4" opacity="0.8"/>
+             <circle cx="112" cy="135" r="14" fill="${palette[2]}"/>`;
+    } else if (item.style === 'flatlay') {
+      art = `<circle cx="122" cy="112" r="42" fill="#f5efe6"/>
+             <circle cx="122" cy="112" r="32" fill="#3a2314"/>
+             <rect x="190" y="65" width="84" height="110" rx="6" fill="#dfd5c3" transform="rotate(8 232 120)"/>`;
+    } else if (item.style === 'sea') {
+      art = `<rect y="160" width="320" height="80" fill="${palette[0]}"/>
+             <circle cx="215" cy="82" r="12" fill="#fff5de"/>
+             <polygon points="90,160 102,150 118,160" fill="${palette[2]}"/>`;
+    } else {
+      art = `<circle cx="${item.fx*320}" cy="${item.fy*240}" r="34" fill="${palette[2]}" opacity="0.85"/>
+             <path d="M${item.fx*320-48} 240 Q${item.fx*320} ${item.fy*240+28} ${item.fx*320+48} 240Z" fill="${palette[0]}"/>`;
+    }
+
+    // Overlay diagram grid lines
+    let overlay = '';
+    if (item.grid === 'RULE_OF_THIRDS') {
+      overlay = `<line x1="106.7" y1="0" x2="106.7" y2="240"/><line x1="213.3" y1="0" x2="213.3" y2="240"/><line x1="0" y1="80" x2="320" y2="80"/><line x1="0" y1="160" x2="320" y2="160"/>`;
+    } else if (item.grid === 'SYMMETRY') {
+      overlay = `<line x1="160" y1="0" x2="160" y2="240"/><line x1="0" y1="120" x2="320" y2="120"/>`;
+    } else if (item.grid === 'LEADING_LINES') {
+      overlay = `<line x1="160" y1="94" x2="0" y2="240"/><line x1="160" y1="94" x2="320" y2="240"/>`;
+    } else if (item.grid === 'FRAME_IN_FRAME') {
+      overlay = `<rect x="44" y="34" width="232" height="172" fill="none"/>`;
+    } else if (item.grid === 'DIAGONAL_DYNAMIC' || item.grid === 'GOLDEN_TRIANGLES') {
+      overlay = `<line x1="0" y1="240" x2="320" y2="0"/><line x1="0" y1="0" x2="200" y2="90"/>`;
+    } else {
+      overlay = `<line x1="122" y1="0" x2="122" y2="240"/><line x1="198" y1="0" x2="198" y2="240"/><line x1="0" y1="92" x2="320" y2="92"/><line x1="0" y1="148" x2="320" y2="148"/>`;
+    }
+
+    return `<svg viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="g_${item.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${palette[1]}"/><stop offset="100%" stop-color="${palette[0]}"/></linearGradient></defs>
+      <rect width="320" height="240" fill="url(#g_${item.id})"/>
+      ${art}
+      <g stroke="#e5a93c" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="4 3">${overlay}</g>
+      <circle cx="${item.fx*320}" cy="${item.fy*240}" r="5.5" fill="none" stroke="#2ecc71" stroke-width="2"/>
+    </svg>`;
+  }
+
+  function renderInspirations() {
+    const chips = $('insp-chips');
+    chips.innerHTML = '';
+    INSP_CATS.forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'filter-chip' + (state.inspCat === c ? ' active' : '');
+      b.textContent = c;
+      b.onclick = () => { state.inspCat = c; renderInspirations(); };
+      chips.appendChild(b);
+    });
+
+    const grid = $('insp-grid');
+    grid.innerHTML = '';
+    INSPIRATIONS.filter(i => state.inspCat === 'Tất cả' || i.cat === state.inspCat).forEach(item => {
+      const card = document.createElement('article');
+      card.className = 'insp-card';
+      card.innerHTML = `
+        <div class="insp-art">
+          ${makeInspSvg(item)}
+          <span class="insp-badge">${item.rule}</span>
+          <span class="insp-lens-badge">${item.zoom}x · RAW · ${item.aspect}</span>
+        </div>
+        <div class="insp-body">
+          <h3 class="insp-title">${item.title}</h3>
+          <p class="insp-sub">Tác giả: ${item.author} · ${item.cat}</p>
+          <ul class="insp-points">${item.points.map(p => `<li>${p}</li>`).join('')}</ul>
+          <div class="insp-actions">
+            <button class="btn-gold" style="flex:1;" data-apply="${item.id}">Áp dụng vào máy ảnh</button>
+          </div>
+        </div>`;
+      card.querySelector('[data-apply]').onclick = () => {
+        const gIdx = GRIDS.findIndex(g => g.id === item.grid);
+        const aIdx = ASPECTS.indexOf(item.aspect);
+        if (gIdx >= 0) state.gridIdx = gIdx;
+        if (aIdx >= 0) state.aspectIdx = aIdx;
+        applyZoom(item.zoom, false);
+        switchScreen('screen-camera');
+        state.toolbarOpen = false;
+        syncToolbar();
+        drawGrid();
+        toast(`Đã áp dụng: ${item.rule} (${item.zoom}x · ${item.aspect})`);
+      };
+      grid.appendChild(card);
+    });
+  }
+
+  function renderSheetOptions() {
+    const ar = $('sheet-aspect-row');
+    ar.innerHTML = '';
+    ASPECTS.forEach((lbl, idx) => {
+      const b = document.createElement('button');
+      b.className = idx === state.aspectIdx ? 'btn-gold' : 'btn-outline';
+      b.textContent = lbl;
+      b.onclick = () => { state.aspectIdx = idx; drawGrid(); renderSheetOptions(); };
+      ar.appendChild(b);
+    });
+
+    const gr = $('sheet-grid-row');
+    gr.innerHTML = '';
+    GRIDS.forEach((g, idx) => {
+      const b = document.createElement('button');
+      b.className = idx === state.gridIdx ? 'btn-gold' : 'btn-outline';
+      b.textContent = g.label;
+      b.style.padding = '7px 10px';
+      b.onclick = () => { state.gridIdx = idx; drawGrid(); renderSheetOptions(); };
+      gr.appendChild(b);
+    });
+  }
+
+  function renderSettingsColors() {
+    const wrap = $('grid-color-dots');
+    wrap.innerHTML = '';
+    GRID_COLORS.forEach(c => {
+      const dot = document.createElement('button');
+      dot.style.cssText = `width:26px;height:26px;border-radius:50%;background:${c};border:2px solid ${state.gridColor===c?'#fff':'rgba(255,255,255,0.2)'};cursor:pointer;`;
+      dot.onclick = () => { state.gridColor = c; drawGrid(); renderSettingsColors(); };
+      wrap.appendChild(dot);
+    });
+  }
+
+  function switchScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.screen === id));
+    if (id === 'screen-camera') setTimeout(drawGrid, 50);
+    if (id === 'screen-roll') renderRoll();
+    if (id === 'screen-inspiration') renderInspirations();
+  }
+
+  function syncToolbar() {
+    $('toolbar-drawer').classList.toggle('open', state.toolbarOpen);
+    $('btn-toolbar-toggle').classList.toggle('active', state.toolbarOpen);
+    $('toolbar-icon-wrap').innerHTML = state.toolbarOpen
+      ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>`
+      : `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M9 3 7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z"/></svg>`;
+  }
+
+  // Event bindings
+  $('btn-start-cam').onclick = startCamera;
+  $('btn-import-photo').onclick = () => $('file-input').click();
+  $('file-input').onchange = e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      state.roll.unshift({ id: Date.now(), dataUrl: ev.target.result, aspect: ASPECTS[state.aspectIdx], zoom: 'IMPORT', grid: GRIDS[state.gridIdx].label, ts: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) });
+      saveRoll();
+      renderRoll();
+      toast('Đã thêm ảnh vào Cuộn phim');
+    };
+    reader.readAsDataURL(f);
+  };
+
+  $('btn-aspect').onclick = () => { state.aspectIdx = (state.aspectIdx + 1) % ASPECTS.length; drawGrid(); clickSound(1100, 0.025); };
+  $('btn-ev').onclick = () => { state.ev = state.ev >= 2 ? -2 : state.ev + 1; applyEv(); clickSound(950, 0.025); };
+  $('btn-grid-sq').onclick = $('btn-grid-pill').onclick = () => { state.gridIdx = (state.gridIdx + 1) % GRIDS.length; drawGrid(); clickSound(1000, 0.025); };
+  $('btn-raw').onclick = $('btn-open-sheet-top').onclick = $('btn-open-sheet-land').onclick = () => { renderSheetOptions(); $('controls-modal').classList.add('open'); };
+  $('btn-close-sheet').onclick = () => $('controls-modal').classList.remove('open');
+  $('controls-modal').onclick = e => { if (e.target === $('controls-modal')) $('controls-modal').classList.remove('open'); };
+
+  $('btn-ai-tip').onclick = () => {
+    const g = GRIDS[state.gridIdx];
+    toast(`Gợi ý ${g.label}: ${g.tip} (Zoom ${state.zoom.toFixed(1)}x)`, 2600);
+  };
+
+  $('btn-flash').onclick = () => {
+    state.flashIdx = (state.flashIdx + 1) % FLASH_MODES.length;
+    const m = FLASH_MODES[state.flashIdx];
+    $('btn-flash').classList.toggle('active', m !== 'OFF');
+    toast(`Đèn flash: ${m === 'OFF' ? 'Tắt' : m === 'AUTO' ? 'Tự động' : 'Bật'}`);
+  };
+
+  $('btn-flip').onclick = () => {
+    state.useFront = !state.useFront;
+    clickSound(800, 0.03);
+    if (state.stream) startCamera();
+    else toast(state.useFront ? 'Đã chọn camera trước' : 'Đã chọn camera sau');
+  };
+
+  $('btn-toolbar-toggle').onclick = () => { state.toolbarOpen = !state.toolbarOpen; syncToolbar(); };
+  $('btn-rotate-preview').onclick = () => { document.body.classList.toggle('force-landscape'); setTimeout(drawGrid, 60); };
+  $('btn-open-roll-thumb').onclick = () => { switchScreen('screen-roll'); state.toolbarOpen = true; syncToolbar(); };
+
+  $('scene-switch').onclick = () => {
+    applyZoom(state.zoom >= 1.5 ? 1.0 : 2.0, true);
+    clickSound(1050, 0.03);
+  };
+
+  $('btn-shutter').onclick = capturePhoto;
+
+  document.querySelectorAll('.zoom-pill').forEach(btn => {
+    btn.onclick = () => applyZoom(parseFloat(btn.dataset.zoom), true);
+  });
+
+  // Pinch-to-zoom & wheel zoom on viewfinder
+  let pinchDist = null, pinchStartZoom = 1;
+  vf.addEventListener('touchstart', e => {
+    if (e.touches.length === 2) {
+      pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      pinchStartZoom = state.zoom;
+      showZoomBar();
+    }
+  }, { passive: true });
+  vf.addEventListener('touchmove', e => {
+    if (e.touches.length === 2 && pinchDist) {
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      applyZoom(pinchStartZoom * (d / pinchDist), true);
+    }
+  }, { passive: true });
+  vf.addEventListener('touchend', () => { pinchDist = null; }, { passive: true });
+  vf.addEventListener('wheel', e => {
+    e.preventDefault();
+    applyZoom(state.zoom + (e.deltaY < 0 ? 0.2 : -0.2), true);
+  }, { passive: false });
+
+  $('sheet-zoom-slider').oninput = e => applyZoom(parseFloat(e.target.value), true);
+  $('sheet-ev-slider').oninput = e => { state.ev = parseInt(e.target.value, 10); applyEv(); };
+  $('set-grid-opacity').oninput = e => { state.gridOpacity = parseFloat(e.target.value); drawGrid(); };
+
+  document.querySelectorAll('input[name="expMode"]').forEach(r => {
+    r.onchange = () => {
+      state.expMode = r.value;
+      const pro = state.expMode === 'PRO';
+      $('hist-box').classList.toggle('show', pro);
+      $('leveler').classList.toggle('show', pro);
+    };
+  });
+
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.onclick = () => {
+      const target = tab.dataset.screen;
+      switchScreen(target);
+      if (target === 'screen-camera') {
+        state.toolbarOpen = false;
+        syncToolbar();
+      }
+    };
+  });
+
+  $('btn-roll-clear').onclick = () => {
+    if (!state.roll.length) return;
+    state.roll = [];
+    saveRoll();
+    renderRoll();
+  };
+
+  $('btn-viewer-close').onclick = () => $('viewer-modal').classList.remove('open');
+  $('btn-viewer-download').onclick = () => {
+    const item = state.roll.find(x => x.id === state.selectedFrameId);
+    if (!item) return;
+    const a = document.createElement('a');
+    a.href = item.dataUrl;
+    a.download = `50mm_RAW_${item.id}.jpg`;
+    a.click();
+  };
+  $('btn-viewer-delete').onclick = () => {
+    state.roll = state.roll.filter(x => x.id !== state.selectedFrameId);
+    saveRoll();
+    renderRoll();
+    $('viewer-modal').classList.remove('open');
+  };
+
+  $('btn-copy-link').onclick = () => {
+    navigator.clipboard?.writeText('https://ais-pre-wmjlzy4sngklldd7cculgw-95957524378.asia-southeast1.run.app');
+    toast('Đã sao chép đường link');
+  };
+
+  window.addEventListener('resize', drawGrid);
+
+  // Initial render
+  updateRollCounters();
+  renderSettingsColors();
+  renderInspirations();
+  renderRoll();
+  applyEv();
+  applyZoom(1.0, false);
+  drawGrid();
+})();
+</script>
+</body>
+</html>

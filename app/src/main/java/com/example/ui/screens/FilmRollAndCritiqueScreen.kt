@@ -590,8 +590,9 @@ fun FrameCritiqueDetailScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        if (frame.aiScore == null) "Chấm điểm & Phân tích bố cục bằng AI"
-                        else "Phân tích lại với Gemini AI"
+                        if (frame.aiScore == null) "Chấm điểm & Phân tích AI"
+                        else "Phân tích lại với Gemini AI",
+                        maxLines = 1
                     )
                 }
 
@@ -629,7 +630,12 @@ fun FrameCritiqueDetailScreen(
                             lighting = state.result.lightingEvaluation,
                             strengths = state.result.strengths,
                             improvements = state.result.improvements,
-                            nextShotTip = state.result.nextShotTip
+                            nextShotTip = state.result.nextShotTip,
+                            compositionScore = state.result.compositionScore,
+                            lightingScore = state.result.lightingScore,
+                            backgroundScore = state.result.backgroundScore,
+                            colorTone = state.result.colorToneEvaluation,
+                            verdict = state.result.verdictVi
                         )
                     }
                     CritiqueUiState.Idle -> {
@@ -657,8 +663,19 @@ private fun CritiqueReportCard(
     lighting: String,
     strengths: List<String>,
     improvements: List<String>,
-    nextShotTip: String
+    nextShotTip: String,
+    compositionScore: Int? = null,
+    lightingScore: Int? = null,
+    backgroundScore: Int? = null,
+    colorTone: String? = null,
+    verdict: String? = null
 ) {
+    val gradeLabel = when {
+        score >= 85 -> "Xuất sắc"
+        score >= 70 -> "Khá tốt"
+        score >= 55 -> "Ổn định"
+        else -> "Cần tinh chỉnh"
+    }
     Card(
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -675,7 +692,7 @@ private fun CritiqueReportCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Điểm bố cục AI",
+                        text = "Đánh giá Gemini AI · $gradeLabel",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -698,10 +715,37 @@ private fun CritiqueReportCard(
                 }
             }
 
-            if (lighting.isNotBlank()) {
+            if (!verdict.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
+                    text = verdict,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            if (compositionScore != null || lightingScore != null || backgroundScore != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    compositionScore?.let { AiSubScoreRow("Bố cục", it, OpticalMint) }
+                    lightingScore?.let { AiSubScoreRow("Ánh sáng", it, BrassGold) }
+                    backgroundScore?.let { AiSubScoreRow("Hậu cảnh", it, MaterialTheme.colorScheme.secondary) }
+                }
+            }
+
+            if (lighting.isNotBlank()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
                     text = "Ánh sáng: $lighting",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (!colorTone.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Màu sắc RAW: $colorTone",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -770,5 +814,40 @@ private fun CritiqueReportCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AiSubScoreRow(
+    label: String,
+    score: Int,
+    accent: androidx.compose.ui.graphics.Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(72.dp)
+        )
+        LinearProgressIndicator(
+            progress = { (score / 100f).coerceIn(0f, 1f) },
+            color = accent,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier
+                .weight(1f)
+                .height(7.dp)
+                .clip(RoundedCornerShape(4.dp))
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = "$score",
+            style = MaterialTheme.typography.labelMedium,
+            color = accent,
+            modifier = Modifier.width(28.dp)
+        )
     }
 }

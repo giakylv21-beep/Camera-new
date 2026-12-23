@@ -51,16 +51,21 @@ class CompositionAiRepository {
 
     private val critiqueSchema = Schema.obj(
         properties = mapOf(
-            "overallScore" to Schema.integer(description = "Composition score from 0 to 100"),
+            "overallScore" to Schema.integer(description = "Overall photography score from 0 to 100"),
+            "compositionScore" to Schema.integer(description = "Composition & framing score from 0 to 100"),
+            "lightingScore" to Schema.integer(description = "Exposure & lighting quality score from 0 to 100"),
+            "backgroundScore" to Schema.integer(description = "Subject separation & clean background score from 0 to 100"),
+            "verdictVi" to Schema.string(description = "1 concise overall verdict sentence in Vietnamese"),
             "compositionRuleDetected" to Schema.string(description = "Main composition rule detected in Vietnamese"),
             "lightingEvaluation" to Schema.string(description = "Short lighting & contrast assessment in Vietnamese"),
+            "colorToneEvaluation" to Schema.string(description = "Short RAW color & white balance assessment in Vietnamese"),
             "strengths" to Schema.array(
                 items = Schema.string(),
                 description = "2 to 3 concise strengths in Vietnamese"
             ),
             "improvements" to Schema.array(
                 items = Schema.string(),
-                description = "2 to 3 concrete camera angle or framing improvements in Vietnamese"
+                description = "2 to 3 concrete camera angle, framing, or clutter improvements in Vietnamese"
             ),
             "nextShotTip" to Schema.string(description = "One actionable 1-sentence pro tip in Vietnamese")
         )
@@ -174,13 +179,15 @@ class CompositionAiRepository {
         gridUsed: String
     ): SmartCritiqueResult {
         val promptText = buildString {
-            append("Hãy phân tích bố cục bức ảnh này (chế độ phim: $filmStockName, lưới ngắm: $gridUsed). ")
+            append("Hãy phân tích và đánh giá toàn diện bức ảnh này (chế độ chụp: $filmStockName, lưới ngắm: $gridUsed). ")
             if (!questTitle.isNullOrBlank()) {
-                append("Người dùng đang thực hiện nhiệm vụ: \"$questTitle\". ")
+                append("Ghi chú bối cảnh: \"$questTitle\". ")
             }
             append(
-                "Đánh giá điểm bố cục (0-100), quy tắc bố cục nổi bật, ánh sáng/độ tương phản, " +
-                    "điểm mạnh, các gợi ý bước/xoay góc máy hoặc dọn hậu cảnh để ảnh đẹp hơn, và 1 mẹo ngắn cho lần chụp tiếp theo."
+                "Chấm điểm tổng (0-100) cùng 3 điểm thành phần: Bố cục (compositionScore), Ánh sáng (lightingScore), " +
+                    "Hậu cảnh/Tách chủ thể (backgroundScore). Viết 1 câu nhận xét tổng quan (verdictVi), quy tắc bố cục nhận diện, " +
+                    "đánh giá ánh sáng/tương phản, màu sắc tự nhiên/cân bằng trắng (colorToneEvaluation), 2-3 điểm mạnh, " +
+                    "2-3 gợi ý cụ thể (bước máy, đổi góc, dọn hậu cảnh), và 1 mẹo ngắn cho khung tiếp theo."
             )
         }
 
@@ -225,7 +232,12 @@ class CompositionAiRepository {
             lightingEvaluation = json.optString("lightingEvaluation", "Ánh sáng ổn định"),
             strengths = strengths,
             improvements = improvements,
-            nextShotTip = json.optString("nextShotTip", "Thử hạ nhẹ góc máy để tăng chiều sâu.")
+            nextShotTip = json.optString("nextShotTip", "Thử hạ nhẹ góc máy để tăng chiều sâu."),
+            compositionScore = if (json.has("compositionScore")) json.optInt("compositionScore").coerceIn(0, 100) else null,
+            lightingScore = if (json.has("lightingScore")) json.optInt("lightingScore").coerceIn(0, 100) else null,
+            backgroundScore = if (json.has("backgroundScore")) json.optInt("backgroundScore").coerceIn(0, 100) else null,
+            colorToneEvaluation = json.optString("colorToneEvaluation").takeIf { it.isNotBlank() },
+            verdictVi = json.optString("verdictVi").takeIf { it.isNotBlank() }
         )
     }
 

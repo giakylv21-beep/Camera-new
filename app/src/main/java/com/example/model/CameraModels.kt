@@ -277,7 +277,12 @@ data class SmartCritiqueResult(
     val lightingEvaluation: String,
     val strengths: List<String>,
     val improvements: List<String>,
-    val nextShotTip: String
+    val nextShotTip: String,
+    val compositionScore: Int? = null,
+    val lightingScore: Int? = null,
+    val backgroundScore: Int? = null,
+    val colorToneEvaluation: String? = null,
+    val verdictVi: String? = null
 )
 
 data class FilmRollReviewResult(

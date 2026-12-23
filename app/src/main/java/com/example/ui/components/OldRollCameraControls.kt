@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CameraFront
+import androidx.compose.material.icons.rounded.CameraRear
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.FlashAuto
 import androidx.compose.material.icons.rounded.FlashOff
@@ -451,6 +453,94 @@ fun FocusSceneSliderSwitch(
                 .border(0.7.dp, Color(0xFF3E403B), RoundedCornerShape(11.dp))
         ) {
             // Sliding ribbed silver thumb knob
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .offset(x = thumbOffset, y = 2.dp)
+                    .width(34.dp)
+                    .height(18.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color(0xFFC8CBC5), Color(0xFF696C66), Color(0xFFA2A59E))
+                        )
+                    )
+                    .border(0.6.dp, Color(0xFFDDE0D9), RoundedCornerShape(9.dp))
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .width(1.2.dp)
+                                .height(8.dp)
+                                .background(Color(0xFF3D3F3B))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CameraFlipSliderSwitch(
+    useFrontCamera: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val thumbOffset by animateDpAsState(
+        targetValue = if (useFrontCamera) 30.dp else 2.dp,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
+        label = "cameraFlipSliderOffset"
+    )
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .testTag("camera_flip_slider")
+            .clickable(onClick = onToggle)
+            .semantics {
+                contentDescription = if (useFrontCamera) {
+                    "Đang dùng camera trước. Chạm để chuyển sang camera sau"
+                } else {
+                    "Đang dùng camera sau. Chạm để chuyển sang camera trước"
+                }
+            }
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .width(72.dp)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.CameraRear,
+                contentDescription = null,
+                tint = if (!useFrontCamera) Color(0xFFDDE0DA) else Color(0xFF6B6E67),
+                modifier = Modifier.size(18.dp)
+            )
+            Icon(
+                imageVector = Icons.Rounded.CameraFront,
+                contentDescription = null,
+                tint = if (useFrontCamera) Color(0xFFDDE0DA) else Color(0xFF6B6E67),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .width(66.dp)
+                .height(22.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xFF0A0A09), Color(0xFF282A27))
+                    )
+                )
+                .border(0.7.dp, Color(0xFF3E403B), RoundedCornerShape(11.dp))
+        ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier

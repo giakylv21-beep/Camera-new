@@ -134,6 +134,7 @@ import com.example.ui.FiftyMmViewModel
 import com.example.ui.LiveAiUiState
 import com.example.ui.components.AnalogFrameCounterWindow
 import com.example.ui.components.AspectRatioGlyph
+import com.example.ui.components.CameraFlipSliderSwitch
 import com.example.ui.components.ClassicMEvDial
 import com.example.ui.components.ClassicMFlashButton
 import com.example.ui.components.ClassicMGoldFlipButton
@@ -950,7 +951,7 @@ fun CameraViewfinderScreen(
                         )
                     }
 
-                    // Flash | Camera Flip | Toolbar Toggle
+                    // Flash | Toolbar Toggle
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -975,20 +976,6 @@ fun CameraViewfinderScreen(
                         RecessedCircularIconButton(
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Rounded.Cameraswitch,
-                                    contentDescription = null,
-                                    tint = Color(0xFFDDE0DA),
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            },
-                            contentDescriptionText = "Đổi camera trước sau",
-                            testTagName = "quick_flip_btn",
-                            onClick = { useFrontCamera = !useFrontCamera },
-                            outerSize = 40.dp
-                        )
-                        RecessedCircularIconButton(
-                            icon = {
-                                Icon(
                                     imageVector = if (isToolbarOpen) Icons.Rounded.Close else Icons.Rounded.CameraAlt,
                                     contentDescription = null,
                                     tint = if (isToolbarOpen) BrassGold else Color(0xFFDDE0DA),
@@ -1003,18 +990,10 @@ fun CameraViewfinderScreen(
                         )
                     }
 
-                    // Mountain ↔ Person tactile slider (wide ↔ 2x zoom)
-                    FocusSceneSliderSwitch(
-                        focalLength = if (zoomRatio >= 1.5f) FocalLengthPreset.MM_50 else FocalLengthPreset.MM_28,
-                        onToggle = { target ->
-                            val nextZoom = if (target == FocalLengthPreset.MM_28) {
-                                if (minZoomRatio < 0.95f) minZoomRatio else 1.0f
-                            } else {
-                                2.0f.coerceAtMost(maxZoomRatio)
-                            }
-                            viewModel.setZoomRatio(nextZoom, playFeedback = true)
-                            triggerZoomBar()
-                        }
+                    // Rear ↔ Front camera tactile slider switch
+                    CameraFlipSliderSwitch(
+                        useFrontCamera = useFrontCamera,
+                        onToggle = { useFrontCamera = !useFrontCamera }
                     )
 
                     // Wide pill leather 3-dot shutter (or manual advance lever)
@@ -1250,47 +1229,21 @@ fun CameraViewfinderScreen(
                             outerSize = 46.dp
                         )
 
-                        FocusSceneSliderSwitch(
-                            focalLength = if (zoomRatio >= 1.5f) FocalLengthPreset.MM_50 else FocalLengthPreset.MM_28,
-                            onToggle = { target ->
-                                val nextZoom = if (target == FocalLengthPreset.MM_28) {
-                                    if (minZoomRatio < 0.95f) minZoomRatio else 1.0f
-                                } else {
-                                    2.0f.coerceAtMost(maxZoomRatio)
-                                }
-                                viewModel.setZoomRatio(nextZoom, playFeedback = true)
-                                triggerZoomBar()
-                            }
+                        CameraFlipSliderSwitch(
+                            useFrontCamera = useFrontCamera,
+                            onToggle = { useFrontCamera = !useFrontCamera }
                         )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Row 2: Camera Flip | Wide Pill Leather Shutter (3 dots) | Toolbar Toggle Button
+                    // Row 2: Centered Wide Pill Leather Shutter (3 dots) | Toolbar Toggle Button
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Box(
-                            contentAlignment = Alignment.CenterStart,
-                            modifier = Modifier.width(84.dp)
-                        ) {
-                            RecessedCircularIconButton(
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Cameraswitch,
-                                        contentDescription = null,
-                                        tint = Color(0xFFDDE0DA),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                contentDescriptionText = "Đổi camera trước sau",
-                                testTagName = "quick_flip_btn",
-                                onClick = { useFrontCamera = !useFrontCamera },
-                                outerSize = 42.dp
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(84.dp))
 
                         PillLeatherShutterButton(
                             isHalfPressed = isHalfPressed,

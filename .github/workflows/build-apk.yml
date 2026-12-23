@@ -59,6 +59,28 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Ensure Firebase google-services.json exists
+        env:
+          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          GS_JSON_RAW: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -s app/google-services.json ]; then
+            if [ -n "$GS_JSON_B64" ]; then
+              echo "$GS_JSON_B64" | base64 -d > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON_BASE64."
+            elif [ -n "$GS_JSON_RAW" ]; then
+              printf '%s' "$GS_JSON_RAW" > app/google-services.json
+              echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON."
+            else
+              echo "::error::Missing app/google-services.json! Add it to the repo or configure GitHub Secret GOOGLE_SERVICES_JSON_BASE64 (or GOOGLE_SERVICES_JSON)."
+              exit 1
+            fi
+          fi
+          grep -q "com.aistudio.fiftymm.camqxr" app/google-services.json || {
+            echo "::error::app/google-services.json does not contain package com.aistudio.fiftymm.camqxr"
+            exit 1
+          }
+
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew
 

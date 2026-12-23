@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.CompositionAiRepository
 import com.example.data.ai.LiveAiCoachAdvice
+import com.example.data.ai.ensureFirebaseAppInitialized
 import com.example.data.local.AppDatabase
 import com.example.data.local.CuratedContentRepository
 import com.example.data.local.FilmFrameEntity
@@ -442,6 +443,13 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _liveAiState.value = LiveAiUiState.Loading
             try {
+                if (!ensureFirebaseAppInitialized(getApplication())) {
+                    _liveAiState.value = LiveAiUiState.Error(
+                        "Bản APK này thiếu cấu hình Firebase (google-services.json). " +
+                            "Hãy thêm app/google-services.json hoặc GitHub Secret GOOGLE_SERVICES_JSON_BASE64 rồi build lại."
+                    )
+                    return@launch
+                }
                 val downscaled = withContext(Dispatchers.Default) {
                     ImageProcessingUtils.downscaleBitmap(previewBitmap, 640)
                 }
@@ -470,7 +478,7 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 Log.e(TAG, "Live AI coaching failed", e)
                 _liveAiState.value = LiveAiUiState.Error(
-                    e.localizedMessage ?: "Không thể kết nối Gemini AI."
+                    mapAiErrorMessage(e, "Không thể kết nối Gemini AI.")
                 )
             }
         }
@@ -484,6 +492,13 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _critiqueState.value = CritiqueUiState.Loading
             try {
+                if (!ensureFirebaseAppInitialized(getApplication())) {
+                    _critiqueState.value = CritiqueUiState.Error(
+                        "Bản APK này thiếu cấu hình Firebase (google-services.json). " +
+                            "Hãy thêm app/google-services.json hoặc GitHub Secret GOOGLE_SERVICES_JSON_BASE64 rồi build lại."
+                    )
+                    return@launch
+                }
                 val bitmap = withContext(Dispatchers.IO) {
                     ImageProcessingUtils.loadBitmapForAi(frame.imagePath, maxLongSide = 1024)
                 } ?: error("Không tìm thấy tệp ảnh để phân tích.")
@@ -516,7 +531,7 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 Log.e(TAG, "Smart critique failed", e)
                 _critiqueState.value = CritiqueUiState.Error(
-                    e.localizedMessage ?: "Lỗi phân tích bố cục từ Gemini AI."
+                    mapAiErrorMessage(e, "Lỗi phân tích bố cục từ Gemini AI.")
                 )
             }
         }
@@ -531,6 +546,13 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch {
             _rollReviewState.value = RollReviewUiState.Loading
             try {
+                if (!ensureFirebaseAppInitialized(getApplication())) {
+                    _rollReviewState.value = RollReviewUiState.Error(
+                        "Bản APK này thiếu cấu hình Firebase (google-services.json). " +
+                            "Hãy thêm app/google-services.json hoặc GitHub Secret GOOGLE_SERVICES_JSON_BASE64 rồi build lại."
+                    )
+                    return@launch
+                }
                 val summaryLines = frames.map { f ->
                     val scoreText = f.aiScore?.let { "$it/100" } ?: "Chưa chấm"
                     "Khung #${f.frameIndex}: ${f.focalLengthLabel}, ${f.filmStockName}, Lưới ${f.gridUsedName}, Điểm $scoreText"
@@ -545,9 +567,19 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: Exception) {
                 Log.e(TAG, "Roll review failed", e)
                 _rollReviewState.value = RollReviewUiState.Error(
-                    e.localizedMessage ?: "Không thể nhận xét cuộn phim."
+                    mapAiErrorMessage(e, "Không thể nhận xét cuộn phim.")
                 )
             }
+        }
+    }
+
+    private fun mapAiErrorMessage(e: Exception, fallback: String): String {
+        val raw = e.message.orEmpty()
+        return if ("FirebaseApp is not initialized" in raw) {
+            "Bản APK này chưa có cấu hình Firebase (google-services.json). " +
+                "Hãy thêm app/google-services.json hoặc GitHub Secret GOOGLE_SERVICES_JSON_BASE64 rồi build lại APK."
+        } else {
+            e.localizedMessage ?: fallback
         }
     }
 

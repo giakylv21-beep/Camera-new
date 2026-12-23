@@ -77,6 +77,7 @@ sealed interface RollReviewUiState {
 }
 
 sealed interface CloudSyncUiState<out T> {
+    data object SignedOut : CloudSyncUiState<Nothing>
     data object Loading : CloudSyncUiState<Nothing>
     data class Success<T>(val data: T) : CloudSyncUiState<T>
     data class Error(val message: String) : CloudSyncUiState<Nothing>
@@ -84,16 +85,16 @@ sealed interface CloudSyncUiState<out T> {
 
 class FiftyMmViewModel @JvmOverloads constructor(
     application: Application,
-    private val cloudSyncRepo: FirestoreSyncRepository = FirestoreSyncRepository(application)
+    private val cloudSyncRepo: FirestoreSyncRepository? = null
 ) : AndroidViewModel(application) {
 
     companion object {
-        fun factory(application: Application, db: FirebaseFirestore): ViewModelProvider.Factory =
+        fun factory(application: Application, db: FirebaseFirestore?): ViewModelProvider.Factory =
             viewModelFactory {
                 initializer {
                     FiftyMmViewModel(
                         application = application,
-                        cloudSyncRepo = FirestoreSyncRepository(db)
+                        cloudSyncRepo = db?.let { FirestoreSyncRepository(it) }
                     )
                 }
             }
@@ -118,27 +119,32 @@ class FiftyMmViewModel @JvmOverloads constructor(
     )
 
     val cloudCritiquesState: StateFlow<CloudSyncUiState<List<CloudFilmCritique>>> =
-        cloudSyncRepo.observeFilmCritiques()
-            .map<List<CloudFilmCritique>, CloudSyncUiState<List<CloudFilmCritique>>> {
-                CloudSyncUiState.Success(it)
-            }
-            .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                emit(
-                    CloudSyncUiState.Error(
-                        rootError.localizedMessage ?: "Không thể đồng bộ dữ liệu đám mây."
+        if (cloudSyncRepo == null) {
+            MutableStateFlow<CloudSyncUiState<List<CloudFilmCritique>>>(CloudSyncUiState.SignedOut)
+                .asStateFlow()
+        } else {
+            cloudSyncRepo.observeFilmCritiques()
+                .map<List<CloudFilmCritique>, CloudSyncUiState<List<CloudFilmCritique>>> {
+                    CloudSyncUiState.Success(it)
+                }
+                .catch { error ->
+                    val firestoreError = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (firestoreError == null && error is CancellationException) throw error
+                    val rootError = firestoreError ?: error
+                    emit(
+                        CloudSyncUiState.Error(
+                            rootError.localizedMessage ?: "Không thể đồng bộ dữ liệu đám mây."
+                        )
                     )
+                }
+                .stateIn(
+                    scope = viewModelScope,
+                    started = SharingStarted.WhileSubscribed(5000L),
+                    initialValue = CloudSyncUiState.Loading
                 )
-            }
-            .stateIn(
-                scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(5000L),
-                initialValue = CloudSyncUiState.Loading
-            )
+        }
 
     private val _isCloudSyncing = MutableStateFlow(false)
     val isCloudSyncing: StateFlow<Boolean> = _isCloudSyncing.asStateFlow()
@@ -457,7 +463,7 @@ class FiftyMmViewModel @JvmOverloads constructor(
                 }
                 _statusBanner.value = "Đã lưu khung hình vào cuộn phim #${prefs.activeRollNumber}"
                 viewModelScope.launch(Dispatchers.IO) {
-                    cloudSyncRepo.syncFilmFrame(
+                    cloudSyncRepo?.syncFilmFrame(
                         FilmFrameEntity(
                             id = frameId,
                             rollNumber = prefs.activeRollNumber,
@@ -609,7 +615,7 @@ class FiftyMmViewModel @JvmOverloads constructor(
                         improvementsPipe = result.improvements.joinToString("||"),
                         nextShotTip = result.nextShotTip
                     )
-                    cloudSyncRepo.syncFilmFrame(
+                    cloudSyncRepo?.syncFilmFrame(
                         frame.copy(
                             aiScore = result.overallScore,
                             aiRuleDetected = result.compositionRuleDetected,
@@ -685,7 +691,7 @@ class FiftyMmViewModel @JvmOverloads constructor(
         val nextRoll = preferences.value.activeRollNumber + 1
         updatePreferences { it.copy(activeRollNumber = nextRoll) }
         viewModelScope.launch {
-            cloudSyncRepo.upsertUserProfile(preferences.value.copy(activeRollNumber = nextRoll))
+            cloudSyncRepo?.upsertUserProfile(preferences.value.copy(activeRollNumber = nextRoll))
         }
         _rollReviewState.value = RollReviewUiState.Idle
         _needsManualAdvance.value = false
@@ -693,11 +699,15 @@ class FiftyMmViewModel @JvmOverloads constructor(
     }
 
     fun syncCloudNow() {
+        val repo = cloudSyncRepo ?: run {
+            _cloudSyncMessage.value = "Bản APK này chưa có cấu hình Firebase (google-services.json)."
+            return
+        }
         if (_isCloudSyncing.value) return
         viewModelScope.launch {
             _isCloudSyncing.value = true
             _cloudSyncMessage.value = null
-            val res = cloudSyncRepo.syncAllData(preferences.value, allFrames.value)
+            val res = repo.syncAllData(preferences.value, allFrames.value)
             _isCloudSyncing.value = false
             _cloudSyncMessage.value = res.fold(
                 onSuccess = { count -> "Đã đồng bộ cài đặt và $count bản ghi lên Firebase." },
@@ -709,7 +719,7 @@ class FiftyMmViewModel @JvmOverloads constructor(
     fun deleteFrame(frameId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             dao.deleteFrame(frameId)
-            cloudSyncRepo.deleteFilmCritique(frameId)
+            cloudSyncRepo?.deleteFilmCritique(frameId)
         }
     }
 

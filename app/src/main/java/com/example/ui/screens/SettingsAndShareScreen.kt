@@ -38,8 +38,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +49,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.ai.ensureFirebaseAppInitialized
+import com.example.data.firebase.onGoogleSignInClicked
 import com.example.data.firebase.signOutFromGoogle
 import com.example.model.AspectRatioPreset
 import com.example.model.CoachFeedbackStyle
@@ -62,16 +66,25 @@ import com.google.firebase.auth.auth
 @Composable
 fun SettingsAndShareScreen(
     viewModel: FiftyMmViewModel,
-    onSignedOut: () -> Unit = {}
+    onAuthChanged: () -> Unit = {}
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val cloudState by viewModel.cloudCritiquesState.collectAsStateWithLifecycle()
     val isSyncing by viewModel.isCloudSyncing.collectAsStateWithLifecycle()
     val syncMessage by viewModel.cloudSyncMessage.collectAsStateWithLifecycle()
-    val currentUser = remember { Firebase.auth.currentUser }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+    val firebaseReady = remember(context) { ensureFirebaseAppInitialized(context) }
+    val currentUser = remember(context, firebaseReady, cloudState) {
+        if (firebaseReady) {
+            runCatching { Firebase.auth.currentUser }.getOrNull()
+        } else {
+            null
+        }
+    }
+    var isSigningIn by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -86,91 +99,62 @@ fun SettingsAndShareScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
         ) {
-            // Section 0: Google Account & Firebase Cloud Sync
+            // Section 0: Optional Google Account & Firebase Cloud Sync
             item {
-                SettingsSectionCard(title = "Tài khoản & Đồng bộ đám mây") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AccountCircle,
-                            contentDescription = "Tài khoản Google",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
+                SettingsSectionCard(title = "Tài khoản & Đồng bộ (Tùy chọn)") {
+                    if (currentUser == null) {
+                        Text(
+                            text = "Bạn có thể chụp ảnh và dùng Gemini AI ngay không cần đăng nhập. Đăng nhập Google nếu muốn sao lưu cài đặt và lịch sử điểm AI lên đám mây.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentUser?.displayName?.takeIf { it.isNotBlank() }
-                                    ?: "Người dùng 50mm",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = currentUser?.email ?: "Đã đăng nhập bằng Google",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (!authError.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = authError.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(12.dp)
+                                )
+                            }
                         }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    val statusText = when (val state = cloudState) {
-                        is CloudSyncUiState.Loading -> "Đang kết nối Firebase Firestore..."
-                        is CloudSyncUiState.Success -> "Đã đồng bộ ${state.data.size} khung hình & điểm AI trên mây."
-                        is CloudSyncUiState.Error -> "Chưa đồng bộ được: ${state.message}"
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (cloudState is CloudSyncUiState.Error) {
-                            MaterialTheme.colorScheme.errorContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudDone,
-                                contentDescription = null,
-                                tint = if (cloudState is CloudSyncUiState.Error) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = syncMessage ?: statusText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (cloudState is CloudSyncUiState.Error) {
-                                    MaterialTheme.colorScheme.onErrorContainer
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                        Spacer(modifier = Modifier.height(12.dp))
                         Button(
-                            onClick = { viewModel.syncCloudNow() },
-                            enabled = !isSyncing,
+                            onClick = {
+                                if (!firebaseReady) {
+                                    authError = "Bản APK này chưa có cấu hình Firebase (google-services.json)."
+                                    return@Button
+                                }
+                                authError = null
+                                isSigningIn = true
+                                onGoogleSignInClicked(
+                                    context = context,
+                                    credentialManager = credentialManager,
+                                    scope = scope,
+                                    onAuthSuccess = {
+                                        isSigningIn = false
+                                        onAuthChanged()
+                                    },
+                                    onAuthError = { msg ->
+                                        isSigningIn = false
+                                        authError = msg
+                                    },
+                                    onAuthCancelled = {
+                                        isSigningIn = false
+                                    }
+                                )
+                            },
+                            enabled = !isSigningIn,
                             modifier = Modifier
-                                .weight(1f)
-                                .testTag("sync_cloud_button")
+                                .fillMaxWidth()
+                                .testTag("google_sign_in_button")
                         ) {
-                            if (isSyncing) {
+                            if (isSigningIn) {
                                 CircularProgressIndicator(
                                     strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary,
@@ -178,34 +162,134 @@ fun SettingsAndShareScreen(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = Icons.Rounded.Sync,
+                                    imageVector = Icons.Rounded.AccountCircle,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(if (isSyncing) "Đang đồng bộ..." else "Đồng bộ ngay")
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(if (isSigningIn) "Đang đăng nhập..." else "Đăng nhập với Google")
                         }
-
-                        OutlinedButton(
-                            onClick = {
-                                signOutFromGoogle(
-                                    credentialManager = credentialManager,
-                                    scope = scope,
-                                    onSignOutComplete = onSignedOut
-                                )
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("sign_out_button")
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.Logout,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Rounded.AccountCircle,
+                                contentDescription = "Tài khoản Google",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(40.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Đăng xuất")
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = currentUser.displayName?.takeIf { it.isNotBlank() }
+                                        ?: "Người dùng 50mm",
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    text = currentUser.email ?: "Đã đăng nhập bằng Google",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        val statusText = when (val state = cloudState) {
+                            is CloudSyncUiState.SignedOut -> "Sẵn sàng đồng bộ."
+                            is CloudSyncUiState.Loading -> "Đang kết nối Firebase Firestore..."
+                            is CloudSyncUiState.Success -> "Đã đồng bộ ${state.data.size} khung hình & điểm AI trên mây."
+                            is CloudSyncUiState.Error -> "Chưa đồng bộ được: ${state.message}"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (cloudState is CloudSyncUiState.Error) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(12.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudDone,
+                                    contentDescription = null,
+                                    tint = if (cloudState is CloudSyncUiState.Error) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    },
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = syncMessage ?: statusText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (cloudState is CloudSyncUiState.Error) {
+                                        MaterialTheme.colorScheme.onErrorContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Button(
+                                onClick = { viewModel.syncCloudNow() },
+                                enabled = !isSyncing,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("sync_cloud_button")
+                            ) {
+                                if (isSyncing) {
+                                    CircularProgressIndicator(
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sync,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(if (isSyncing) "Đang đồng bộ..." else "Đồng bộ ngay")
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    signOutFromGoogle(
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        onSignOutComplete = onAuthChanged
+                                    )
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("sign_out_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Đăng xuất")
+                            }
                         }
                     }
                 }

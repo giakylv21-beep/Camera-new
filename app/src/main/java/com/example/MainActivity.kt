@@ -63,8 +63,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.ai.configureAppCheck
+import com.example.data.ai.ensureFirebaseAppInitialized
 import com.example.ui.FiftyMmViewModel
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CameraViewfinderScreen
 import com.example.ui.screens.FilmRollScreen
 import com.example.ui.screens.FrameCritiqueDetailScreen
@@ -126,46 +126,58 @@ class MainActivity : ComponentActivity() {
 
         // STEP 1: Configure Firebase App Check with launch Intent before UI or ViewModels
         configureAppCheck(this, intent)
+        val firebaseReady = ensureFirebaseAppInitialized(this)
 
         enableEdgeToEdge()
         setContent {
-            var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-            DisposableEffect(Unit) {
-                val listener = FirebaseAuth.AuthStateListener { auth ->
-                    currentUser = auth.currentUser
+            var currentUser by remember {
+                mutableStateOf(
+                    if (firebaseReady) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+                )
+            }
+            DisposableEffect(firebaseReady) {
+                if (!firebaseReady) {
+                    onDispose { }
+                } else {
+                    val listener = FirebaseAuth.AuthStateListener { auth ->
+                        currentUser = auth.currentUser
+                    }
+                    Firebase.auth.addAuthStateListener(listener)
+                    onDispose { Firebase.auth.removeAuthStateListener(listener) }
                 }
-                Firebase.auth.addAuthStateListener(listener)
-                onDispose { Firebase.auth.removeAuthStateListener(listener) }
             }
 
-            if (currentUser == null) {
-                FiftyMmTheme {
-                    AuthScreen(
-                        onAuthSuccess = {
-                            currentUser = Firebase.auth.currentUser
+            val uid = currentUser?.uid?.takeIf { it.isNotBlank() }
+            val sessionKey = uid ?: "guest"
+            key(sessionKey) {
+                val db = remember(uid, firebaseReady) {
+                    if (firebaseReady && uid != null) {
+                        runCatching {
+                            FirebaseFirestore.getInstance(
+                                applicationContext.getString(R.string.firestore_database_id)
+                            )
+                        }.getOrNull()
+                    } else {
+                        null
+                    }
+                }
+                val viewModel: FiftyMmViewModel = viewModel(
+                    key = sessionKey,
+                    factory = FiftyMmViewModel.factory(application, db)
+                )
+                val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+
+                FiftyMmTheme(themeMode = prefs.themeMode) {
+                    FiftyMmAppShell(
+                        viewModel = viewModel,
+                        onAuthChanged = {
+                            currentUser = if (firebaseReady) {
+                                runCatching { Firebase.auth.currentUser }.getOrNull()
+                            } else {
+                                null
+                            }
                         }
                     )
-                }
-            } else {
-                val uid = currentUser!!.uid
-                key(uid) {
-                    val db = remember(uid) {
-                        FirebaseFirestore.getInstance(
-                            applicationContext.getString(R.string.firestore_database_id)
-                        )
-                    }
-                    val viewModel: FiftyMmViewModel = viewModel(
-                        key = uid,
-                        factory = FiftyMmViewModel.factory(application, db)
-                    )
-                    val prefs by viewModel.preferences.collectAsStateWithLifecycle()
-
-                    FiftyMmTheme(themeMode = prefs.themeMode) {
-                        FiftyMmAppShell(
-                            viewModel = viewModel,
-                            onSignedOut = { currentUser = null }
-                        )
-                    }
                 }
             }
         }
@@ -175,7 +187,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun FiftyMmAppShell(
     viewModel: FiftyMmViewModel,
-    onSignedOut: () -> Unit
+    onAuthChanged: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -385,7 +397,7 @@ private fun FiftyMmAppShell(
                             ) {
                                 SettingsAndShareScreen(
                                     viewModel = viewModel,
-                                    onSignedOut = onSignedOut
+                                    onAuthChanged = onAuthChanged
                                 )
                             }
                         }

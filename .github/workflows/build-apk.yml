@@ -72,10 +72,18 @@ jobs:
               printf '%s' "$GS_JSON_RAW" > app/google-services.json
               echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON."
             else
-              echo "::warning::Missing app/google-services.json! APK will build without Gemini AI config. Add GitHub Secret GOOGLE_SERVICES_JSON (or GOOGLE_SERVICES_JSON_BASE64) to enable Firebase AI."
+              echo "::warning::Missing app/google-services.json! Generating CI fallback resource so APK still builds without Firebase. Add GitHub Secret GOOGLE_SERVICES_JSON to enable Google Sign-In, Firestore, and Gemini AI."
+              mkdir -p app/src/main/res/values
+              cat > app/src/main/res/values/ci_google_services_fallback.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="default_web_client_id" translatable="false"></string>
+          </resources>
+          EOF
             fi
           fi
           if [ -s app/google-services.json ]; then
+            rm -f app/src/main/res/values/ci_google_services_fallback.xml
             grep -q "com.aistudio.fiftymm.camqxr" app/google-services.json || {
               echo "::warning::app/google-services.json does not contain package com.aistudio.fiftymm.camqxr"
             }

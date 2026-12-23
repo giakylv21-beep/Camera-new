@@ -48,8 +48,10 @@ fun attemptAutoSignIn(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
     } catch (_: Exception) {
+        null
+    } ?: run {
         onUnauthenticated()
         return
     }
@@ -93,9 +95,11 @@ fun onGoogleSignInClicked(
         return
     }
     val clientId = try {
-        context.getString(R.string.default_web_client_id)
+        context.getString(R.string.default_web_client_id).takeIf { it.isNotBlank() }
     } catch (_: Exception) {
-        onAuthError("Thiếu cấu hình đăng nhập Google (default_web_client_id).")
+        null
+    } ?: run {
+        onAuthError("Thiếu cấu hình Firebase (google-services.json) để đăng nhập Google.")
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()

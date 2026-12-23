@@ -249,15 +249,24 @@ fun EvHalfSunGlyph(evIndex: Int, modifier: Modifier = Modifier) {
         }
         if (evIndex != 0) {
             Text(
-                text = if (evIndex > 0) "+$evIndex" else "$evIndex",
+                text = formatEvHalfStepLabel(evIndex),
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFFFFD166),
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = 3.dp, bottom = 2.dp)
+                    .padding(start = 2.dp, bottom = 1.dp)
             )
         }
+    }
+}
+
+fun formatEvHalfStepLabel(evHalfSteps: Int): String {
+    val stops = evHalfSteps * 0.5f
+    return when {
+        evHalfSteps == 0 -> "0"
+        stops % 1f == 0f -> if (stops > 0) "+${stops.toInt()}" else "${stops.toInt()}"
+        else -> String.format(java.util.Locale.US, "%+.1f", stops)
     }
 }
 
@@ -1217,6 +1226,68 @@ fun ZoomControlCapsule(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun EvControlCapsule(
+    evHalfSteps: Int,
+    onSelectEv: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val presets = listOf(-4, -2, 0, 2, 4)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xC20E0F10),
+        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.24f)),
+        modifier = modifier.testTag("ev_control_bar")
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                presets.forEach { step ->
+                    val isSelected = evHalfSteps == step
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("ev_stop_$step")
+                            .clip(CircleShape)
+                            .background(if (isSelected) Color(0xFFE5A93C) else Color.Transparent)
+                            .clickable { onSelectEv(step) }
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = formatEvHalfStepLabel(step),
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) Color(0xFF1A1200) else Color(0xFFF2F0EA),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            androidx.compose.material3.Slider(
+                value = evHalfSteps.toFloat(),
+                onValueChange = { onSelectEv(kotlin.math.round(it).toInt()) },
+                valueRange = -4f..4f,
+                steps = 7,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = Color(0xFFE5A93C),
+                    activeTrackColor = Color(0xFFE5A93C),
+                    inactiveTrackColor = Color.White.copy(alpha = 0.28f)
+                ),
+                modifier = Modifier
+                    .width(210.dp)
+                    .height(28.dp)
+                    .testTag("ev_capsule_slider")
+            )
         }
     }
 }

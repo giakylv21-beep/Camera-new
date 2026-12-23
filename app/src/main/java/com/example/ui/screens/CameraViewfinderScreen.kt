@@ -145,6 +145,7 @@ import com.example.ui.components.ClassicMSilverGearButton
 import com.example.ui.components.CompositionGridOverlay
 import com.example.ui.components.CompositionGridPickerStrip
 import com.example.ui.components.ElectronicLevelerOverlay
+import com.example.ui.components.EvControlCapsule
 import com.example.ui.components.EvHalfSunGlyph
 import com.example.ui.components.FilmAdvanceLeverControl
 import com.example.ui.components.FilmTriCircleGlyph
@@ -216,16 +217,46 @@ fun CameraViewfinderScreen(
     var evMax by remember { mutableIntStateOf(4) }
     var showZoomBar by remember { mutableStateOf(false) }
     var zoomInteractionTick by remember { mutableIntStateOf(0) }
+    var showEvBar by remember { mutableStateOf(false) }
+    var evInteractionTick by remember { mutableIntStateOf(0) }
 
     val triggerZoomBar: () -> Unit = {
+        showEvBar = false
         showZoomBar = true
         zoomInteractionTick += 1
+    }
+
+    val triggerEvBar: () -> Unit = {
+        showZoomBar = false
+        showEvBar = true
+        evInteractionTick += 1
+    }
+
+    val applyHardwareEv: (Camera?, Int) -> Unit = { cam, halfSteps ->
+        val expState = cam?.cameraInfo?.exposureState
+        if (cam != null && expState != null && expState.isExposureCompensationSupported) {
+            val step = expState.exposureCompensationStep.toFloat()
+            val range = expState.exposureCompensationRange
+            if (step > 0f) {
+                val targetStops = halfSteps * 0.5f
+                val hwIndex = kotlin.math.round(targetStops / step).toInt()
+                    .coerceIn(range.lower, range.upper)
+                cam.cameraControl.setExposureCompensationIndex(hwIndex)
+            }
+        }
     }
 
     LaunchedEffect(zoomInteractionTick) {
         if (zoomInteractionTick > 0) {
             delay(2400L)
             showZoomBar = false
+        }
+    }
+
+    LaunchedEffect(evInteractionTick) {
+        if (evInteractionTick > 0) {
+            delay(3500L)
+            showEvBar = false
         }
     }
 
@@ -357,19 +388,22 @@ fun CameraViewfinderScreen(
         onDispose { liveData?.removeObserver(observer) }
     }
 
-    LaunchedEffect(boundCamera, zoomRatio, evIndex) {
+    LaunchedEffect(boundCamera, zoomRatio) {
         val cam = boundCamera ?: return@LaunchedEffect
         val zoomState = cam.cameraInfo.zoomState.value
         if (zoomState != null) {
             val targetZoom = zoomRatio.coerceIn(zoomState.minZoomRatio, zoomState.maxZoomRatio)
             cam.cameraControl.setZoomRatio(targetZoom)
         }
+    }
+
+    LaunchedEffect(boundCamera, evIndex) {
+        val cam = boundCamera ?: return@LaunchedEffect
         val expState = cam.cameraInfo.exposureState
         if (expState.isExposureCompensationSupported) {
-            evMin = expState.exposureCompensationRange.lower.coerceAtLeast(-6)
-            evMax = expState.exposureCompensationRange.upper.coerceAtMost(6)
-            val clamped = evIndex.coerceIn(evMin, evMax)
-            cam.cameraControl.setExposureCompensationIndex(clamped)
+            evMin = -4
+            evMax = 4
+            applyHardwareEv(cam, evIndex)
         }
     }
 
@@ -458,7 +492,13 @@ fun CameraViewfinderScreen(
                                     val factory = meteringPointFactory
                                     val point = factory.createPoint(event.x, event.y)
                                     val action = FocusMeteringAction.Builder(point).build()
-                                    boundCamera?.cameraControl?.startFocusAndMetering(action)
+                                    val cam = boundCamera
+                                    if (cam != null) {
+                                        val future = cam.cameraControl.startFocusAndMetering(action)
+                                        future.addListener({
+                                            applyHardwareEv(cam, viewModel.evIndex.value)
+                                        }, ContextCompat.getMainExecutor(ctx))
+                                    }
                                     performClick()
                                 }
                                 true
@@ -520,7 +560,13 @@ fun CameraViewfinderScreen(
                     ViewfinderSquareIconButton(
                         contentDescriptionText = "Chỉnh bù trừ sáng EV",
                         testTagName = "quick_ev_btn",
-                        onClick = { viewModel.cycleEvStep(evMin, evMax) }
+                        onClick = {
+                            if (showEvBar) {
+                                showEvBar = false
+                            } else {
+                                triggerEvBar()
+                            }
+                        }
                     ) {
                         EvHalfSunGlyph(evIndex = evIndex)
                     }
@@ -537,22 +583,9 @@ fun CameraViewfinderScreen(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-
-                    ViewfinderSquareIconButton(
-                        contentDescriptionText = "Chế độ RAW thuần gốc — chạm để mở thông số",
-                        testTagName = "quick_raw_btn",
-                        onClick = { showControlsSheet = true }
-                    ) {
-                        Text(
-                            text = "RAW",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFFFD166)
-                        )
-                    }
                 }
 
-                // Minimal floating bottom zoom + coaching stack inside viewfinder
+                // Minimal floating bottom zoom / EV + coaching stack inside viewfinder
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -560,6 +593,20 @@ fun CameraViewfinderScreen(
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showEvBar,
+                        enter = fadeIn() + slideInVertically { it / 2 },
+                        exit = fadeOut() + slideOutVertically { it / 2 }
+                    ) {
+                        EvControlCapsule(
+                            evHalfSteps = evIndex,
+                            onSelectEv = { step ->
+                                viewModel.setEvIndex(step)
+                                triggerEvBar()
+                            }
+                        )
+                    }
+
                     androidx.compose.animation.AnimatedVisibility(
                         visible = showZoomBar,
                         enter = fadeIn() + slideInVertically { it / 2 },

@@ -443,8 +443,6 @@ fun FrameCritiqueDetailScreen(
     val critiqueState by viewModel.critiqueState.collectAsStateWithLifecycle()
     val frame = remember(allFrames, frameId) { allFrames.firstOrNull { it.id == frameId } }
 
-    var showGridOverlay by remember { mutableStateOf(true) }
-
     LaunchedEffect(frameId) {
         viewModel.resetCritiqueState()
     }
@@ -468,14 +466,6 @@ fun FrameCritiqueDetailScreen(
                 },
                 actions = {
                     if (frame != null) {
-                        IconButton(onClick = { showGridOverlay = !showGridOverlay }) {
-                            Icon(
-                                imageVector = Icons.Rounded.GridOn,
-                                contentDescription = "Bật tắt lưới phân tích",
-                                tint = if (showGridOverlay) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                         IconButton(onClick = { viewModel.exportFrameToGallery(frame) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Download,
@@ -533,21 +523,6 @@ fun FrameCritiqueDetailScreen(
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (showGridOverlay) {
-                        val gridType = CompositionGridType.entries.firstOrNull {
-                            it.labelVi == frame.gridUsedName
-                        } ?: CompositionGridType.RULE_OF_THIRDS
-                        CompositionGridOverlay(
-                            gridType = gridType,
-                            baseColor = BrassGold,
-                            strokeWidthDp = 1.4f,
-                            opacity = 0.72f,
-                            isCompositionLocked = false,
-                            subjectNormX = 0.5f,
-                            subjectNormY = 0.5f,
-                            showSubjectGhostGuide = false
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))

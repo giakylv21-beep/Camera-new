@@ -378,7 +378,14 @@ fun TactileLensAndFilmBarrel(
                     Text("-", style = MaterialTheme.typography.labelLarge, color = Color(0xFFE5DFD3))
                 }
                 Text(
-                    text = "EV ${if (evIndex > 0) "+$evIndex" else "$evIndex"}",
+                    text = run {
+                        val stops = evIndex * 0.5f
+                        when {
+                            evIndex == 0 -> "EV 0"
+                            stops % 1f == 0f -> "EV ${if (stops > 0) "+${stops.toInt()}" else "${stops.toInt()}"}"
+                            else -> String.format(java.util.Locale.US, "EV %+.1f", stops)
+                        }
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (evIndex == 0) Color(0xFFB5ACA0) else BrassGold
                 )
@@ -392,28 +399,6 @@ fun TactileLensAndFilmBarrel(
                 ) {
                     Text("+", style = MaterialTheme.typography.labelLarge, color = Color(0xFFE5DFD3))
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color(0xFF231F1A),
-                border = BorderStroke(1.dp, BrassGold.copy(alpha = 0.6f))
-            ) {
-                Text(
-                    text = "RAW · Màu gốc cảm biến (Không áp bộ lọc)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = BrassGold,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                )
             }
         }
     }

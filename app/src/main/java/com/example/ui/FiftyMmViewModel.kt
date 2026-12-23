@@ -176,7 +176,7 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun adjustEvIndex(delta: Int, minIdx: Int, maxIdx: Int) {
+    fun adjustEvIndex(delta: Int, minIdx: Int = -4, maxIdx: Int = 4) {
         val next = (_evIndex.value + delta).coerceIn(minIdx, maxIdx)
         if (next != _evIndex.value) {
             _evIndex.value = next
@@ -186,7 +186,12 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun setEvIndex(index: Int) {
-        _evIndex.value = index
+        val clamped = index.coerceIn(-4, 4)
+        if (clamped != _evIndex.value) {
+            _evIndex.value = clamped
+            audioHaptics.playDialClick(preferences.value.shutterSoundEnabled)
+            audioHaptics.vibrateSnap()
+        }
     }
 
     fun updatePreferences(transform: (UserCameraPreferences) -> UserCameraPreferences) {
@@ -240,16 +245,20 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
         _statusBanner.value = "Cân bằng trắng: ${next.labelVi}"
     }
 
-    fun cycleEvStep(minIdx: Int, maxIdx: Int) {
-        val target = when {
-            _evIndex.value >= 2 -> -2
-            _evIndex.value < -2 -> 0
-            else -> _evIndex.value + 1
-        }.coerceIn(minIdx, maxIdx)
+    fun cycleEvStep(minIdx: Int = -4, maxIdx: Int = 4) {
+        val stops = listOf(-4, -2, 0, 2, 4)
+        val curIdx = stops.indexOfFirst { it >= _evIndex.value }.takeIf { it >= 0 } ?: 2
+        val target = stops[(curIdx + 1) % stops.size].coerceIn(minIdx, maxIdx)
         _evIndex.value = target
         audioHaptics.playDialClick(preferences.value.shutterSoundEnabled)
         audioHaptics.vibrateSnap()
-        _statusBanner.value = "Bù sáng EV: ${if (target > 0) "+$target" else "$target"}"
+        val evStops = target * 0.5f
+        val label = when {
+            target == 0 -> "0"
+            evStops % 1f == 0f -> if (evStops > 0) "+${evStops.toInt()}" else "${evStops.toInt()}"
+            else -> String.format(java.util.Locale.US, "%+.1f", evStops)
+        }
+        _statusBanner.value = "Bù sáng EV: $label"
     }
 
     fun updateZoomBounds(minZoom: Float, maxZoom: Float) {

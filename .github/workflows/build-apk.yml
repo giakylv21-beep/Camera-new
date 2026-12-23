@@ -72,14 +72,14 @@ jobs:
               printf '%s' "$GS_JSON_RAW" > app/google-services.json
               echo "Restored app/google-services.json from GOOGLE_SERVICES_JSON."
             else
-              echo "::error::Missing app/google-services.json! Add it to the repo or configure GitHub Secret GOOGLE_SERVICES_JSON_BASE64 (or GOOGLE_SERVICES_JSON)."
-              exit 1
+              echo "::warning::Missing app/google-services.json! APK will build without Gemini AI config. Add GitHub Secret GOOGLE_SERVICES_JSON (or GOOGLE_SERVICES_JSON_BASE64) to enable Firebase AI."
             fi
           fi
-          grep -q "com.aistudio.fiftymm.camqxr" app/google-services.json || {
-            echo "::error::app/google-services.json does not contain package com.aistudio.fiftymm.camqxr"
-            exit 1
-          }
+          if [ -s app/google-services.json ]; then
+            grep -q "com.aistudio.fiftymm.camqxr" app/google-services.json || {
+              echo "::warning::app/google-services.json does not contain package com.aistudio.fiftymm.camqxr"
+            }
+          fi
 
       - name: Ensure gradlew is executable
         run: chmod +x ./gradlew

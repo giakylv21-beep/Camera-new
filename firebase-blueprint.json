@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user camera profile and preferences synced with Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Optional Google account display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional Google account email (owner-only PII)."
+        },
+        "activeRollNumber": {
+          "type": "integer",
+          "description": "Current active 36-frame film roll number."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["LIGHT", "DARK"],
+          "description": "App theme preference (Light or OLED Dark)."
+        },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["RATIO_FULL", "RATIO_3_4", "RATIO_16_9", "RATIO_1_1"],
+          "description": "Preferred viewfinder aspect ratio."
+        },
+        "gridType": {
+          "type": "string",
+          "enum": [
+            "RULE_OF_THIRDS",
+            "GOLDEN_RATIO",
+            "GOLDEN_TRIANGLES",
+            "LEADING_LINES",
+            "DIAGONAL_DYNAMIC",
+            "SYMMETRY",
+            "FRAME_IN_FRAME",
+            "CENTER_PORTRAIT"
+          ],
+          "description": "Preferred composition grid type."
+        },
+        "dateStampEnabled": {
+          "type": "boolean",
+          "description": "Whether the retro date stamp is enabled."
+        },
+        "shutterSoundEnabled": {
+          "type": "boolean",
+          "description": "Whether mechanical shutter sounds are enabled."
+        },
+        "autoAdvanceFilm": {
+          "type": "boolean",
+          "description": "Whether film advances automatically after capture."
+        },
+        "leftHandedToolbar": {
+          "type": "boolean",
+          "description": "Whether left-handed toolbar layout is enabled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written once on create via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on writes via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "activeRollNumber",
+        "themeMode",
+        "aspectRatio",
+        "gridType",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FilmCritique": {
+      "title": "FilmCritique",
+      "description": "Cloud backup of captured film frame metadata and Gemini AI critique scores (without raw image bytes).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning photographer."
+        },
+        "localFrameId": {
+          "type": "integer",
+          "description": "Corresponding local Room frame ID."
+        },
+        "rollNumber": {
+          "type": "integer",
+          "description": "Film roll number containing this frame."
+        },
+        "frameIndex": {
+          "type": "integer",
+          "description": "Frame index within the roll (1-36)."
+        },
+        "focalLengthLabel": {
+          "type": "string",
+          "description": "Zoom/focal length label such as 1x or 2x."
+        },
+        "apertureLabel": {
+          "type": "string",
+          "description": "Aperture label such as f/2.0."
+        },
+        "filmStockName": {
+          "type": "string",
+          "description": "Label describing the capture source or mode."
+        },
+        "gridUsedName": {
+          "type": "string",
+          "description": "Composition grid name used during capture."
+        },
+        "dateStamped": {
+          "type": "boolean",
+          "description": "Whether the retro date stamp was applied."
+        },
+        "aiScore": {
+          "type": "integer",
+          "description": "Optional Gemini AI overall composition score (0-100)."
+        },
+        "aiRuleDetected": {
+          "type": "string",
+          "description": "Optional detected composition rule."
+        },
+        "aiLightingNote": {
+          "type": "string",
+          "description": "Optional Gemini AI lighting evaluation note."
+        },
+        "aiStrengths": {
+          "type": "array",
+          "description": "Optional list of strengths reported by Gemini AI (max 10)."
+        },
+        "aiImprovements": {
+          "type": "array",
+          "description": "Optional list of improvement suggestions (max 10)."
+        },
+        "aiNextShotTip": {
+          "type": "string",
+          "description": "Optional actionable tip for the next shot."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written once on create via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on writes via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "localFrameId",
+        "rollNumber",
+        "frameIndex",
+        "focalLengthLabel",
+        "apertureLabel",
+        "filmStockName",
+        "gridUsedName",
+        "dateStamped",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile and camera preference backup."
+    },
+    "/users/{userId}/film_critiques/{critiqueId}": {
+      "schema": {
+        "$ref": "#/entities/FilmCritique"
+      },
+      "description": "Owner-only film roll metadata and Gemini AI critique history."
+    }
+  }
+}

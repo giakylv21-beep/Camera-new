@@ -1,10 +1,7 @@
 package com.example.ui.screens
 
-import android.content.Intent
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,63 +18,60 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.firebase.signOutFromGoogle
 import com.example.model.AspectRatioPreset
 import com.example.model.CoachFeedbackStyle
 import com.example.model.CompositionGridType
 import com.example.model.ExperienceMode
-import com.example.model.GridColorPreset
+import com.example.ui.CloudSyncUiState
 import com.example.ui.FiftyMmViewModel
 import com.example.ui.theme.AppThemeMode
-import com.example.util.QrCodeGenerator
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsAndShareScreen(
-    viewModel: FiftyMmViewModel
+    viewModel: FiftyMmViewModel,
+    onSignedOut: () -> Unit = {}
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+    val cloudState by viewModel.cloudCritiquesState.collectAsStateWithLifecycle()
+    val isSyncing by viewModel.isCloudSyncing.collectAsStateWithLifecycle()
+    val syncMessage by viewModel.cloudSyncMessage.collectAsStateWithLifecycle()
+    val currentUser = remember { Firebase.auth.currentUser }
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    var copiedFeedback by remember { mutableStateOf(false) }
-
-    val qrBitmap = remember(prefs.shareDownloadUrl) {
-        QrCodeGenerator.generateQrBitmap(prefs.shareDownloadUrl, sizePx = 512)
-    }
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -92,128 +86,134 @@ fun SettingsAndShareScreen(
                 .fillMaxSize()
                 .widthIn(max = 680.dp)
         ) {
-            // Section 1: QR Code & Web Download / Share Link
+            // Section 0: Google Account & Firebase Cloud Sync
             item {
-                Card(
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp)
+                SettingsSectionCard(title = "Tài khoản & Đồng bộ đám mây") {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AccountCircle,
+                            contentDescription = "Tài khoản Google",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = currentUser?.displayName?.takeIf { it.isNotBlank() }
+                                    ?: "Người dùng 50mm",
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = currentUser?.email ?: "Đã đăng nhập bằng Google",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    val statusText = when (val state = cloudState) {
+                        is CloudSyncUiState.Loading -> "Đang kết nối Firebase Firestore..."
+                        is CloudSyncUiState.Success -> "Đã đồng bộ ${state.data.size} khung hình & điểm AI trên mây."
+                        is CloudSyncUiState.Error -> "Chưa đồng bộ được: ${state.message}"
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (cloudState is CloudSyncUiState.Error) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.padding(12.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.QrCode2,
+                                imageVector = Icons.Rounded.CloudDone,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = if (cloudState is CloudSyncUiState.Error) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Mã QR & Đường link tải 50mm",
-                                style = MaterialTheme.typography.titleLarge
+                                text = syncMessage ?: statusText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (cloudState is CloudSyncUiState.Error) {
+                                    MaterialTheme.colorScheme.onErrorContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Quét mã QR hoặc sao chép đường link bên dưới để mở trang web ứng dụng trên thiết bị khác (bạn có thể thay bằng link file APK trực tiếp nếu muốn).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
+                    }
 
-                        if (qrBitmap != null) {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
-                                modifier = Modifier.padding(4.dp)
-                            ) {
-                                Image(
-                                    bitmap = qrBitmap.asImageBitmap(),
-                                    contentDescription = "Mã QR đường link ứng dụng 50mm",
-                                    modifier = Modifier
-                                        .size(188.dp)
-                                        .padding(12.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = { viewModel.syncCloudNow() },
+                            enabled = !isSyncing,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sync_cloud_button")
+                        ) {
+                            if (isSyncing) {
+                                CircularProgressIndicator(
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Sync,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (isSyncing) "Đang đồng bộ..." else "Đồng bộ ngay")
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = prefs.shareDownloadUrl,
-                            onValueChange = { url ->
-                                copiedFeedback = false
-                                viewModel.updatePreferences { it.copy(shareDownloadUrl = url) }
+                        OutlinedButton(
+                            onClick = {
+                                signOutFromGoogle(
+                                    credentialManager = credentialManager,
+                                    scope = scope,
+                                    onSignOutComplete = onSignedOut
+                                )
                             },
-                            label = { Text("Đường link web / tải APK") },
-                            singleLine = true,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("share_url_input")
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxWidth()
+                                .weight(1f)
+                                .testTag("sign_out_button")
                         ) {
-                            OutlinedButton(
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(prefs.shareDownloadUrl))
-                                    copiedFeedback = true
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("copy_link_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ContentCopy,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (copiedFeedback) "Đã chép!" else "Chép link")
-                            }
-                            Button(
-                                onClick = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_SUBJECT, "Ứng dụng chụp ảnh 50mm")
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "Trải nghiệm 50mm - Học chụp ảnh & bố cục AI: ${prefs.shareDownloadUrl}"
-                                        )
-                                    }
-                                    context.startActivity(
-                                        Intent.createChooser(shareIntent, "Chia sẻ đường link 50mm")
-                                    )
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("share_link_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Share,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Chia sẻ")
-                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Đăng xuất")
                         }
                     }
                 }
             }
 
-            // Section 2: Aesthetic Themes (Light / Dark / True Dark OLED)
+            // Section 1: Aesthetic Themes (Light / Dark)
             item {
-                SettingsSectionCard(title = "Giao diện thẩm mỹ (Themes)") {
+                SettingsSectionCard(title = "Giao diện thẩm mỹ") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AppThemeMode.entries.forEach { mode ->
                             FilterChip(
@@ -295,35 +295,6 @@ fun SettingsAndShareScreen(
                                 },
                                 label = { Text(grid.labelVi) }
                             )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Màu đường lưới", style = MaterialTheme.typography.labelLarge)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        GridColorPreset.entries.forEach { preset ->
-                            val selected = prefs.gridColor == preset
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(preset.color)
-                                    .clickable {
-                                        viewModel.updatePreferences { it.copy(gridColor = preset) }
-                                    }
-                            ) {
-                                if (selected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clip(CircleShape)
-                                            .background(Color.Black.copy(alpha = 0.65f))
-                                    )
-                                }
-                            }
                         }
                     }
 

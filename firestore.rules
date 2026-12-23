@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidThemeMode(value) {
+      return value is string && value in ['LIGHT', 'DARK'];
+    }
+
+    function isValidAspectRatio(value) {
+      return value is string && value in ['RATIO_FULL', 'RATIO_3_4', 'RATIO_16_9', 'RATIO_1_1'];
+    }
+
+    function isValidGridType(value) {
+      return value is string && value in [
+        'RULE_OF_THIRDS',
+        'GOLDEN_RATIO',
+        'GOLDEN_TRIANGLES',
+        'LEADING_LINES',
+        'DIAGONAL_DYNAMIC',
+        'SYMMETRY',
+        'FRAME_IN_FRAME',
+        'CENTER_PORTRAIT'
+      ];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.activeRollNumber is int &&
+             data.activeRollNumber >= 1 &&
+             data.activeRollNumber <= 10000 &&
+             isValidThemeMode(data.themeMode) &&
+             isValidAspectRatio(data.aspectRatio) &&
+             isValidGridType(data.gridType) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+             (!('dateStampEnabled' in data) || data.dateStampEnabled is bool) &&
+             (!('shutterSoundEnabled' in data) || data.shutterSoundEnabled is bool) &&
+             (!('autoAdvanceFilm' in data) || data.autoAdvanceFilm is bool) &&
+             (!('leftHandedToolbar' in data) || data.leftHandedToolbar is bool) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidBoundedStringList(value, maxItems) {
+      return value is list &&
+             value.size() <= maxItems &&
+             (value.size() == 0 || (value[0] is string && value[0].size() <= 400));
+    }
+
+    function isValidFilmCritique(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() <= 128 &&
+             data.localFrameId is int &&
+             data.localFrameId >= 1 &&
+             data.rollNumber is int &&
+             data.rollNumber >= 1 &&
+             data.rollNumber <= 10000 &&
+             data.frameIndex is int &&
+             data.frameIndex >= 1 &&
+             data.frameIndex <= 36 &&
+             data.focalLengthLabel is string &&
+             data.focalLengthLabel.size() >= 1 &&
+             data.focalLengthLabel.size() <= 40 &&
+             data.apertureLabel is string &&
+             data.apertureLabel.size() >= 1 &&
+             data.apertureLabel.size() <= 40 &&
+             data.filmStockName is string &&
+             data.filmStockName.size() >= 1 &&
+             data.filmStockName.size() <= 80 &&
+             data.gridUsedName is string &&
+             data.gridUsedName.size() >= 1 &&
+             data.gridUsedName.size() <= 80 &&
+             data.dateStamped is bool &&
+             (!('aiScore' in data) || (data.aiScore is int && data.aiScore >= 0 && data.aiScore <= 100)) &&
+             (!('aiRuleDetected' in data) || (data.aiRuleDetected is string && data.aiRuleDetected.size() <= 160)) &&
+             (!('aiLightingNote' in data) || (data.aiLightingNote is string && data.aiLightingNote.size() <= 1000)) &&
+             (!('aiStrengths' in data) || isValidBoundedStringList(data.aiStrengths, 10)) &&
+             (!('aiImprovements' in data) || isValidBoundedStringList(data.aiImprovements, 10)) &&
+             (!('aiNextShotTip' in data) || (data.aiNextShotTip is string && data.aiNextShotTip.size() <= 600)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId',
+                         'activeRollNumber',
+                         'themeMode',
+                         'aspectRatio',
+                         'gridType',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId',
+                         'displayName',
+                         'email',
+                         'activeRollNumber',
+                         'themeMode',
+                         'aspectRatio',
+                         'gridType',
+                         'dateStampEnabled',
+                         'shutterSoundEnabled',
+                         'autoAdvanceFilm',
+                         'leftHandedToolbar',
+                         'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName',
+                         'email',
+                         'activeRollNumber',
+                         'themeMode',
+                         'aspectRatio',
+                         'gridType',
+                         'dateStampEnabled',
+                         'shutterSoundEnabled',
+                         'autoAdvanceFilm',
+                         'leftHandedToolbar',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /film_critiques/{critiqueId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(critiqueId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(critiqueId) &&
+                         incoming().keys().hasAll([
+                           'userId',
+                           'localFrameId',
+                           'rollNumber',
+                           'frameIndex',
+                           'focalLengthLabel',
+                           'apertureLabel',
+                           'filmStockName',
+                           'gridUsedName',
+                           'dateStamped',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId',
+                           'localFrameId',
+                           'rollNumber',
+                           'frameIndex',
+                           'focalLengthLabel',
+                           'apertureLabel',
+                           'filmStockName',
+                           'gridUsedName',
+                           'dateStamped',
+                           'aiScore',
+                           'aiRuleDetected',
+                           'aiLightingNote',
+                           'aiStrengths',
+                           'aiImprovements',
+                           'aiNextShotTip',
+                           'createdAt',
+                           'updatedAt'
+                         ]) &&
+                         isValidFilmCritique(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(critiqueId) &&
+                         isValidFilmCritique(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().localFrameId == existing().localFrameId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'rollNumber',
+                           'frameIndex',
+                           'focalLengthLabel',
+                           'apertureLabel',
+                           'filmStockName',
+                           'gridUsedName',
+                           'dateStamped',
+                           'aiScore',
+                           'aiRuleDetected',
+                           'aiLightingNote',
+                           'aiStrengths',
+                           'aiImprovements',
+                           'aiNextShotTip',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(critiqueId);
+      }
+    }
+  }
+}

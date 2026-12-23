@@ -43,8 +43,10 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,12 +64,17 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.ai.configureAppCheck
 import com.example.ui.FiftyMmViewModel
+import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CameraViewfinderScreen
 import com.example.ui.screens.FilmRollScreen
 import com.example.ui.screens.FrameCritiqueDetailScreen
 import com.example.ui.screens.InspirationGalleryScreen
 import com.example.ui.screens.SettingsAndShareScreen
 import com.example.ui.theme.FiftyMmTheme
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 
 object FiftyMmRoutes {
     const val CAMERA = "camera"
@@ -122,18 +129,54 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
         setContent {
-            val viewModel: FiftyMmViewModel = viewModel()
-            val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+            var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+            DisposableEffect(Unit) {
+                val listener = FirebaseAuth.AuthStateListener { auth ->
+                    currentUser = auth.currentUser
+                }
+                Firebase.auth.addAuthStateListener(listener)
+                onDispose { Firebase.auth.removeAuthStateListener(listener) }
+            }
 
-            FiftyMmTheme(themeMode = prefs.themeMode) {
-                FiftyMmAppShell(viewModel = viewModel)
+            if (currentUser == null) {
+                FiftyMmTheme {
+                    AuthScreen(
+                        onAuthSuccess = {
+                            currentUser = Firebase.auth.currentUser
+                        }
+                    )
+                }
+            } else {
+                val uid = currentUser!!.uid
+                key(uid) {
+                    val db = remember(uid) {
+                        FirebaseFirestore.getInstance(
+                            applicationContext.getString(R.string.firestore_database_id)
+                        )
+                    }
+                    val viewModel: FiftyMmViewModel = viewModel(
+                        key = uid,
+                        factory = FiftyMmViewModel.factory(application, db)
+                    )
+                    val prefs by viewModel.preferences.collectAsStateWithLifecycle()
+
+                    FiftyMmTheme(themeMode = prefs.themeMode) {
+                        FiftyMmAppShell(
+                            viewModel = viewModel,
+                            onSignedOut = { currentUser = null }
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun FiftyMmAppShell(viewModel: FiftyMmViewModel) {
+private fun FiftyMmAppShell(
+    viewModel: FiftyMmViewModel,
+    onSignedOut: () -> Unit
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -340,7 +383,10 @@ private fun FiftyMmAppShell(viewModel: FiftyMmViewModel) {
                                     .fillMaxSize()
                                     .windowInsetsPadding(WindowInsets.statusBars)
                             ) {
-                                SettingsAndShareScreen(viewModel = viewModel)
+                                SettingsAndShareScreen(
+                                    viewModel = viewModel,
+                                    onSignedOut = onSignedOut
+                                )
                             }
                         }
 

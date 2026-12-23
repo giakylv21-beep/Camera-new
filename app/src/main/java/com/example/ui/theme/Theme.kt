@@ -11,8 +11,7 @@ import androidx.compose.ui.unit.dp
 
 enum class AppThemeMode(val labelVi: String) {
     LIGHT("Sáng"),
-    DARK("Tối"),
-    TRUE_DARK_OLED("Tối thuần OLED")
+    DARK("Tối")
 }
 
 private val LightColors = lightColorScheme(
@@ -34,27 +33,6 @@ private val LightColors = lightColorScheme(
     onSurfaceVariant = LightMutedText,
     outline = LightIvoryOutline,
     outlineVariant = Color(0xFFE3DACB)
-)
-
-private val DarkColors = darkColorScheme(
-    primary = BrassGold,
-    onPrimary = Color(0xFF1A1200),
-    primaryContainer = Color(0xFF463208),
-    onPrimaryContainer = Color(0xFFFFE5AE),
-    secondary = RangefinderRed,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF5D1812),
-    onSecondaryContainer = Color(0xFFFFDAD4),
-    tertiary = OpticalMint,
-    onTertiary = Color(0xFF00391A),
-    background = DarkCharcoalBg,
-    onBackground = DarkIvoryText,
-    surface = DarkCharcoalSurface,
-    onSurface = DarkIvoryText,
-    surfaceVariant = DarkCharcoalSurfaceVariant,
-    onSurfaceVariant = DarkMutedText,
-    outline = DarkCharcoalOutline,
-    outlineVariant = Color(0xFF2D2A24)
 )
 
 private val TrueDarkOledColors = darkColorScheme(
@@ -93,8 +71,7 @@ fun FiftyMmTheme(
 ) {
     val colorScheme = when (themeMode) {
         AppThemeMode.LIGHT -> LightColors
-        AppThemeMode.DARK -> DarkColors
-        AppThemeMode.TRUE_DARK_OLED -> TrueDarkOledColors
+        AppThemeMode.DARK -> TrueDarkOledColors
     }
 
     MaterialTheme(

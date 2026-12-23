@@ -5,15 +5,22 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.ai.CompositionAiRepository
 import com.example.data.ai.LiveAiCoachAdvice
 import com.example.data.ai.ensureFirebaseAppInitialized
+import com.example.data.firebase.CloudFilmCritique
+import com.example.data.firebase.FirestoreSyncRepository
 import com.example.data.local.AppDatabase
 import com.example.data.local.CuratedContentRepository
 import com.example.data.local.FilmFrameEntity
 import com.example.data.local.UserCameraPreferences
 import com.example.data.local.UserPreferencesRepository
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.example.model.ApertureStop
 import com.example.model.AspectRatioPreset
 import com.example.model.CoachFeedbackStyle
@@ -40,6 +47,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,7 +76,28 @@ sealed interface RollReviewUiState {
     data class Error(val message: String) : RollReviewUiState
 }
 
-class FiftyMmViewModel(application: Application) : AndroidViewModel(application) {
+sealed interface CloudSyncUiState<out T> {
+    data object Loading : CloudSyncUiState<Nothing>
+    data class Success<T>(val data: T) : CloudSyncUiState<T>
+    data class Error(val message: String) : CloudSyncUiState<Nothing>
+}
+
+class FiftyMmViewModel @JvmOverloads constructor(
+    application: Application,
+    private val cloudSyncRepo: FirestoreSyncRepository = FirestoreSyncRepository(application)
+) : AndroidViewModel(application) {
+
+    companion object {
+        fun factory(application: Application, db: FirebaseFirestore): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    FiftyMmViewModel(
+                        application = application,
+                        cloudSyncRepo = FirestoreSyncRepository(db)
+                    )
+                }
+            }
+    }
 
     private val prefsRepo = UserPreferencesRepository(application)
     private val dao = AppDatabase.getInstance(application).filmRollDao()
@@ -86,6 +116,35 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
     )
+
+    val cloudCritiquesState: StateFlow<CloudSyncUiState<List<CloudFilmCritique>>> =
+        cloudSyncRepo.observeFilmCritiques()
+            .map<List<CloudFilmCritique>, CloudSyncUiState<List<CloudFilmCritique>>> {
+                CloudSyncUiState.Success(it)
+            }
+            .catch { error ->
+                val firestoreError = generateSequence(error) { it.cause }
+                    .filterIsInstance<FirebaseFirestoreException>()
+                    .firstOrNull()
+                if (firestoreError == null && error is CancellationException) throw error
+                val rootError = firestoreError ?: error
+                emit(
+                    CloudSyncUiState.Error(
+                        rootError.localizedMessage ?: "Không thể đồng bộ dữ liệu đám mây."
+                    )
+                )
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000L),
+                initialValue = CloudSyncUiState.Loading
+            )
+
+    private val _isCloudSyncing = MutableStateFlow(false)
+    val isCloudSyncing: StateFlow<Boolean> = _isCloudSyncing.asStateFlow()
+
+    private val _cloudSyncMessage = MutableStateFlow<String?>(null)
+    val cloudSyncMessage: StateFlow<String?> = _cloudSyncMessage.asStateFlow()
 
     private val _telemetry = MutableStateFlow(LiveCompositionTelemetry())
     val telemetry: StateFlow<LiveCompositionTelemetry> = _telemetry.asStateFlow()
@@ -397,6 +456,26 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
                     _needsManualAdvance.value = true
                 }
                 _statusBanner.value = "Đã lưu khung hình vào cuộn phim #${prefs.activeRollNumber}"
+                viewModelScope.launch(Dispatchers.IO) {
+                    cloudSyncRepo.syncFilmFrame(
+                        FilmFrameEntity(
+                            id = frameId,
+                            rollNumber = prefs.activeRollNumber,
+                            frameIndex = (dao.countFramesInRoll(prefs.activeRollNumber)).coerceIn(1, 36),
+                            imagePath = "",
+                            createdAtMillis = System.currentTimeMillis(),
+                            focalLengthLabel = if (kotlin.math.abs(_zoomRatio.value - kotlin.math.round(_zoomRatio.value)) < 0.05f) {
+                                "${kotlin.math.round(_zoomRatio.value).toInt()}x"
+                            } else {
+                                String.format(java.util.Locale.US, "%.1fx", _zoomRatio.value)
+                            },
+                            apertureLabel = prefs.aperture.label,
+                            filmStockName = "RAW",
+                            gridUsedName = prefs.gridType.labelVi,
+                            dateStamped = prefs.dateStampEnabled
+                        )
+                    )
+                }
                 onSaved(frameId)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save captured photo", e)
@@ -530,6 +609,16 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
                         improvementsPipe = result.improvements.joinToString("||"),
                         nextShotTip = result.nextShotTip
                     )
+                    cloudSyncRepo.syncFilmFrame(
+                        frame.copy(
+                            aiScore = result.overallScore,
+                            aiRuleDetected = result.compositionRuleDetected,
+                            aiLightingNote = result.lightingEvaluation,
+                            aiStrengthsPipe = result.strengths.joinToString("||"),
+                            aiImprovementsPipe = result.improvements.joinToString("||"),
+                            aiNextShotTip = result.nextShotTip
+                        )
+                    )
                 }
                 _critiqueState.value = CritiqueUiState.Success(result)
             } catch (e: TimeoutCancellationException) {
@@ -593,15 +682,34 @@ class FiftyMmViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startNewFilmRoll() {
-        updatePreferences { it.copy(activeRollNumber = it.activeRollNumber + 1) }
+        val nextRoll = preferences.value.activeRollNumber + 1
+        updatePreferences { it.copy(activeRollNumber = nextRoll) }
+        viewModelScope.launch {
+            cloudSyncRepo.upsertUserProfile(preferences.value.copy(activeRollNumber = nextRoll))
+        }
         _rollReviewState.value = RollReviewUiState.Idle
         _needsManualAdvance.value = false
         _statusBanner.value = "Đã lắp cuộn phim mới (36 kiểu)"
     }
 
+    fun syncCloudNow() {
+        if (_isCloudSyncing.value) return
+        viewModelScope.launch {
+            _isCloudSyncing.value = true
+            _cloudSyncMessage.value = null
+            val res = cloudSyncRepo.syncAllData(preferences.value, allFrames.value)
+            _isCloudSyncing.value = false
+            _cloudSyncMessage.value = res.fold(
+                onSuccess = { count -> "Đã đồng bộ cài đặt và $count bản ghi lên Firebase." },
+                onFailure = { err -> "Đồng bộ thất bại: ${err.localizedMessage ?: "Lỗi mạng hoặc quyền truy cập"}" }
+            )
+        }
+    }
+
     fun deleteFrame(frameId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             dao.deleteFrame(frameId)
+            cloudSyncRepo.deleteFilmCritique(frameId)
         }
     }
 

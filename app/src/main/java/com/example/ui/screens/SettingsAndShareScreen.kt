@@ -384,23 +384,13 @@ fun SettingsAndShareScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "Độ dày nét: ${String.format("%.1f", prefs.gridStrokeWidthDp)} dp",
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    Slider(
-                        value = prefs.gridStrokeWidthDp,
-                        onValueChange = { v -> viewModel.updatePreferences { it.copy(gridStrokeWidthDp = v) } },
-                        valueRange = 0.8f..3.0f
-                    )
-
-                    Text(
                         text = "Độ trong suốt: ${(prefs.gridOpacity * 100).toInt()}%",
                         style = MaterialTheme.typography.labelMedium
                     )
                     Slider(
-                        value = prefs.gridOpacity,
+                        value = prefs.gridOpacity.coerceIn(0.1f, 1.0f),
                         onValueChange = { v -> viewModel.updatePreferences { it.copy(gridOpacity = v) } },
-                        valueRange = 0.25f..1.0f
+                        valueRange = 0.1f..1.0f
                     )
                 }
             }

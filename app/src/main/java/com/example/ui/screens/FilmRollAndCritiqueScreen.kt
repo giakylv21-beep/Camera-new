@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -91,10 +91,6 @@ fun FilmRollScreen(
     val rollReviewState by viewModel.rollReviewState.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
 
-    val activeRollFrames = remember(allFrames, prefs.activeRollNumber) {
-        allFrames.filter { it.rollNumber == prefs.activeRollNumber }
-    }
-
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -138,26 +134,16 @@ fun FilmRollScreen(
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Cuộn phim #${prefs.activeRollNumber}",
+                                    text = "Cuộn phim",
                                     style = MaterialTheme.typography.headlineMedium
                                 )
                             }
                             Text(
-                                text = "${activeRollFrames.size}/36 kiểu",
+                                text = "${allFrames.size} ảnh",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        LinearProgressIndicator(
-                            progress = { (activeRollFrames.size / 36f).coerceIn(0f, 1f) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = MaterialTheme.colorScheme.primary
-                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -181,9 +167,9 @@ fun FilmRollScreen(
                             }
                             OutlinedButton(
                                 onClick = {
-                                    viewModel.reviewRollWithAi(prefs.activeRollNumber, activeRollFrames)
+                                    viewModel.reviewRollWithAi(allFrames)
                                 },
-                                enabled = activeRollFrames.isNotEmpty() && rollReviewState !is RollReviewUiState.Loading,
+                                enabled = allFrames.isNotEmpty() && rollReviewState !is RollReviewUiState.Loading,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("develop_roll_button")
@@ -195,16 +181,6 @@ fun FilmRollScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Tráng & Nhận xét")
-                            }
-                        }
-
-                        if (activeRollFrames.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedButton(
-                                onClick = { viewModel.startNewFilmRoll() },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Lắp cuộn phim mới (36 kiểu)")
                             }
                         }
                     }
@@ -325,9 +301,10 @@ fun FilmRollScreen(
                     }
                 }
             } else {
-                items(allFrames, key = { it.id }) { frame ->
+                itemsIndexed(allFrames, key = { _, frame -> frame.id }) { index, frame ->
                     FilmFrameCard(
                         frame = frame,
+                        displayIndex = allFrames.size - index,
                         onClick = { onOpenFrame(frame.id) }
                     )
                 }
@@ -339,6 +316,7 @@ fun FilmRollScreen(
 @Composable
 private fun FilmFrameCard(
     frame: FilmFrameEntity,
+    displayIndex: Int,
     onClick: () -> Unit
 ) {
     Card(
@@ -377,7 +355,7 @@ private fun FilmFrameCard(
             ) {
                 AsyncImage(
                     model = File(frame.imagePath),
-                    contentDescription = "Khung hình ${frame.frameIndex}",
+                    contentDescription = "Ảnh #$displayIndex",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
@@ -389,7 +367,7 @@ private fun FilmFrameCard(
                         .padding(8.dp)
                 ) {
                     Text(
-                        text = "#${frame.frameIndex.toString().padStart(2, '0')}",
+                        text = "#${displayIndex.toString().padStart(2, '0')}",
                         style = MaterialTheme.typography.labelSmall,
                         color = BrassGold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
@@ -442,6 +420,10 @@ fun FrameCritiqueDetailScreen(
     val allFrames by viewModel.allFrames.collectAsStateWithLifecycle()
     val critiqueState by viewModel.critiqueState.collectAsStateWithLifecycle()
     val frame = remember(allFrames, frameId) { allFrames.firstOrNull { it.id == frameId } }
+    val displayNumber = remember(allFrames, frameId) {
+        val idx = allFrames.indexOfFirst { it.id == frameId }
+        if (idx >= 0) allFrames.size - idx else null
+    }
 
     LaunchedEffect(frameId) {
         viewModel.resetCritiqueState()
@@ -452,7 +434,7 @@ fun FrameCritiqueDetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = if (frame != null) "Khung #${frame.frameIndex} · Cuộn ${frame.rollNumber}"
+                        text = if (displayNumber != null) "Ảnh #${displayNumber.toString().padStart(2, '0')}"
                         else "Phân tích bố cục"
                     )
                 },

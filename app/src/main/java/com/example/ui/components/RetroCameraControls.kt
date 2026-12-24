@@ -30,7 +30,6 @@ import androidx.compose.material.icons.rounded.FlipCameraAndroid
 import androidx.compose.material.icons.rounded.GridOn
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.RemoveRedEye
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +55,6 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ApertureStop
 import com.example.model.CompositionGridType
 import com.example.model.FilmStock
-import com.example.model.FocalLengthPreset
 import com.example.ui.theme.BrassGold
 import com.example.ui.theme.OpticalMint
 import com.example.ui.theme.RangefinderRed
@@ -148,7 +146,6 @@ fun PhysicalShutterButton(
 @Composable
 fun AnalogFrameCounterWindow(
     frameCount: Int,
-    rollNumber: Int,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -162,13 +159,7 @@ fun AnalogFrameCounterWindow(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Text(
-                text = "R$rollNumber",
-                style = MaterialTheme.typography.labelSmall,
-                color = BrassGold
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "${frameCount.toString().padStart(2, '0')}/36",
+                text = "${frameCount.toString().padStart(2, '0')} ảnh",
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                 color = Color(0xFFFF9838)
             )
@@ -291,11 +282,9 @@ fun CompositionGridPickerStrip(
 
 @Composable
 fun TactileLensAndFilmBarrel(
-    focalLength: FocalLengthPreset,
     aperture: ApertureStop,
     filmStock: FilmStock,
     evIndex: Int,
-    onSelectFocal: (FocalLengthPreset) -> Unit,
     onSelectAperture: (ApertureStop) -> Unit,
     onSelectFilm: (FilmStock) -> Unit,
     onAdjustEv: (Int) -> Unit,
@@ -306,7 +295,7 @@ fun TactileLensAndFilmBarrel(
             .fillMaxWidth()
             .padding(vertical = 6.dp)
     ) {
-        // Row 1: Focal Length Ring + Aperture Ring + EV Dial
+        // Row 1: Aperture Ring + EV Dial
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -314,32 +303,6 @@ fun TactileLensAndFilmBarrel(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FocalLengthPreset.entries.forEach { preset ->
-                    val selected = preset == focalLength
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("focal_${preset.labelVi}")
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) BrassGold else Color(0xFF28251F))
-                            .clickable { onSelectFocal(preset) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = preset.labelVi,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) Color(0xFF1A1200) else Color(0xFFE5DFD3)
-                        )
-                    }
-                }
-            }
-
             val nextAperture = ApertureStop.entries[
                 (ApertureStop.entries.indexOf(aperture) + 1) % ApertureStop.entries.size
             ]
@@ -414,7 +377,6 @@ fun ModularCameraToolbar(
     onCycleGrid: () -> Unit,
     onRunAiCheck: () -> Unit,
     onOpenInspiration: () -> Unit,
-    onOpenPresetsSheet: () -> Unit,
     onPickPhoto: () -> Unit,
     onSwitchCamera: () -> Unit,
     modifier: Modifier = Modifier
@@ -461,18 +423,6 @@ fun ModularCameraToolbar(
                         tint = Color(0xFFF5EFE6)
                     )
                 }
-            }
-        }
-        add {
-            IconButton(
-                onClick = onOpenPresetsSheet,
-                modifier = Modifier.testTag("toolbar_presets")
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Tune,
-                    contentDescription = "Hồ sơ bối cảnh & Chế độ hiển thị",
-                    tint = Color(0xFFF5EFE6)
-                )
             }
         }
         add {

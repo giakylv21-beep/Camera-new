@@ -49,8 +49,9 @@ fun CompositionGridOverlay(
         val totalW = size.width
         val totalH = size.height
         val strokePx = strokeWidthDp.dp.toPx()
-        val lineColor = activeColor.copy(alpha = opacity.coerceIn(0.2f, 1f))
-        val subtleColor = activeColor.copy(alpha = (opacity * 0.48f).coerceIn(0.12f, 0.72f))
+        val clampedOpacity = opacity.coerceIn(0.1f, 1f)
+        val lineColor = activeColor.copy(alpha = clampedOpacity)
+        val subtleColor = activeColor.copy(alpha = (clampedOpacity * 0.48f).coerceIn(0.05f, 0.72f))
 
         val isLandscape = totalW > totalH
         val targetAspect: Float? = when (aspectRatio) {
@@ -94,7 +95,7 @@ fun CompositionGridOverlay(
             }
             // Crisp framing border for active aspect ratio
             drawRect(
-                color = lineColor.copy(alpha = 0.85f),
+                color = lineColor,
                 topLeft = Offset(ox, oy),
                 size = Size(w, h),
                 style = Stroke(width = strokePx * 1.15f)
@@ -124,7 +125,7 @@ fun CompositionGridOverlay(
                         style = Stroke(width = strokePx)
                     )
                     drawCircle(
-                        color = if (isCompositionLocked) OpticalMint else BrassGold,
+                        color = (if (isCompositionLocked) OpticalMint else BrassGold).copy(alpha = clampedOpacity),
                         radius = 2.dp.toPx(),
                         center = pt
                     )

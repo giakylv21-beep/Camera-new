@@ -278,12 +278,11 @@ class CompositionAiRepository {
     }
 
     suspend fun reviewFilmRoll(
-        rollNumber: Int,
         frameCount: Int,
         scoredSummaryLines: List<String>
     ): FilmRollReviewResult {
         val prompt = buildString {
-            append("Người dùng vừa tráng xong cuộn phim số #$rollNumber gồm $frameCount khung hình trên ứng dụng 50mm.\n")
+            append("Người dùng vừa tráng xong cuộn phim gồm $frameCount bức ảnh trên ứng dụng 50mm.\n")
             if (scoredSummaryLines.isNotEmpty()) {
                 append("Thông tin các ảnh trong cuộn:\n")
                 scoredSummaryLines.take(24).forEach { append("- $it\n") }
@@ -306,7 +305,7 @@ class CompositionAiRepository {
         val json = JSONObject(jsonString)
         return FilmRollReviewResult(
             averageScore = json.optInt("averageScore", 80).coerceIn(0, 100),
-            rollTitle = json.optString("rollTitle", "Cuộn phim #$rollNumber"),
+            rollTitle = json.optString("rollTitle", "Cuộn phim"),
             summaryVi = json.optString("summaryVi", "Cuộn phim thể hiện sự tiến bộ rõ rệt về bố cục."),
             strongestSkillVi = json.optString("strongestSkillVi", "Giữ đường chân trời cân bằng"),
             nextFocusVi = json.optString("nextFocusVi", "Thử nghiệm thêm đường dẫn và khung trong khung")

@@ -127,8 +127,6 @@ import com.example.model.CompositionGridType
 import com.example.model.ExperienceMode
 import com.example.model.FilmStock
 import com.example.model.FlashModeOption
-import com.example.model.FocalLengthPreset
-import com.example.model.ScenePreset
 import com.example.model.WhiteBalancePreset
 import com.example.ui.FiftyMmViewModel
 import com.example.ui.LiveAiUiState
@@ -294,10 +292,7 @@ fun CameraViewfinderScreen(
         }
     }
 
-    val currentRollFrames = remember(allFrames, prefs.activeRollNumber) {
-        allFrames.filter { it.rollNumber == prefs.activeRollNumber }
-    }
-    val latestThumb = currentRollFrames.firstOrNull()
+    val latestThumb = allFrames.firstOrNull()
 
     var previewViewRef by remember { mutableStateOf<PreviewView?>(null) }
     var imageCaptureRef by remember { mutableStateOf<ImageCapture?>(null) }
@@ -437,11 +432,7 @@ fun CameraViewfinderScreen(
     }
 
     val openLatestOrRoll: () -> Unit = {
-        if (latestThumb != null) {
-            onNavigateToFrameCritique(latestThumb.id)
-        } else {
-            onNavigateToFilmRoll()
-        }
+        onNavigateToFilmRoll()
     }
 
     val activeGrid = if (prefs.experienceMode == ExperienceMode.BEGINNER) {
@@ -514,8 +505,8 @@ fun CameraViewfinderScreen(
                 CompositionGridOverlay(
                     gridType = activeGrid,
                     baseColor = if (isLandscapeShell) Color(0xFFDCDAD2) else Color(0xFFE6E4DC),
-                    strokeWidthDp = prefs.gridStrokeWidthDp.coerceAtMost(1.2f),
-                    opacity = prefs.gridOpacity.coerceAtLeast(0.65f),
+                    strokeWidthDp = 1.15f,
+                    opacity = prefs.gridOpacity,
                     isCompositionLocked = telemetry.isCompositionLocked || isHalfPressed,
                     subjectNormX = telemetry.subjectNormX,
                     subjectNormY = telemetry.subjectNormY,
@@ -990,7 +981,7 @@ fun CameraViewfinderScreen(
                             onClick = openLatestOrRoll
                         )
                         Text(
-                            text = "R${prefs.activeRollNumber}\n${currentRollFrames.size.toString().padStart(2, '0')}/36",
+                            text = "${allFrames.size}\nảnh",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF7B7E76),
                             textAlign = TextAlign.End,
@@ -1147,7 +1138,7 @@ fun CameraViewfinderScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "R${prefs.activeRollNumber} · ${currentRollFrames.size.toString().padStart(2, '0')}/36",
+                            text = "${allFrames.size} ảnh",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF7B7E76)
                         )
@@ -1396,8 +1387,7 @@ fun CameraViewfinderScreen(
                         color = BrassGold
                     )
                     AnalogFrameCounterWindow(
-                        frameCount = currentRollFrames.size,
-                        rollNumber = prefs.activeRollNumber
+                        frameCount = allFrames.size
                     )
                 }
 
@@ -1504,11 +1494,9 @@ fun CameraViewfinderScreen(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 TactileLensAndFilmBarrel(
-                    focalLength = prefs.focalLength,
                     aperture = prefs.aperture,
                     filmStock = prefs.filmStock,
                     evIndex = evIndex,
-                    onSelectFocal = { viewModel.selectFocalLength(it) },
                     onSelectAperture = { viewModel.selectAperture(it) },
                     onSelectFilm = { viewModel.selectFilmStock(it) },
                     onAdjustEv = { delta -> viewModel.adjustEvIndex(delta, evMin, evMax) }
@@ -1538,7 +1526,6 @@ fun CameraViewfinderScreen(
                         showControlsSheet = false
                         onNavigateToInspiration()
                     },
-                    onOpenPresetsSheet = { },
                     onPickPhoto = {
                         showControlsSheet = false
                         photoPickerLauncher.launch(
@@ -1561,32 +1548,6 @@ fun CameraViewfinderScreen(
                                 selected = prefs.experienceMode == mode,
                                 onClick = { viewModel.updatePreferences { it.copy(experienceMode = mode) } },
                                 label = { Text(mode.labelVi) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = BrassGold,
-                                    selectedLabelColor = Color(0xFF1A1200)
-                                )
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Hồ sơ bối cảnh",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFFF5EFE6)
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ScenePreset.entries.forEach { preset ->
-                            FilterChip(
-                                selected = prefs.gridType == preset.gridType &&
-                                    prefs.focalLength == preset.focalLength &&
-                                    prefs.filmStock == preset.filmStock,
-                                onClick = {
-                                    viewModel.applyScenePreset(preset)
-                                    showControlsSheet = false
-                                },
-                                label = { Text(preset.labelVi) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = BrassGold,
                                     selectedLabelColor = Color(0xFF1A1200)

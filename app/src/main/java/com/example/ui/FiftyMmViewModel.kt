@@ -423,18 +423,11 @@ class FiftyMmViewModel @JvmOverloads constructor(
                     val path = ImageProcessingUtils.saveBitmapToAppStorage(
                         getApplication(),
                         processed,
-                        prefix = "roll${prefs.activeRollNumber}"
+                        prefix = "photo"
                     )
                     processed.recycle()
 
-                    val currentCount = dao.countFramesInRoll(prefs.activeRollNumber)
-                    var rollNum = prefs.activeRollNumber
-                    var nextIndex = currentCount + 1
-                    if (nextIndex > 36) {
-                        rollNum += 1
-                        nextIndex = 1
-                        prefsRepo.update { it.copy(activeRollNumber = rollNum) }
-                    }
+                    val nextIndex = dao.countFramesInRoll(1) + 1
 
                     val zoomLabel = if (kotlin.math.abs(_zoomRatio.value - kotlin.math.round(_zoomRatio.value)) < 0.05f) {
                         "${kotlin.math.round(_zoomRatio.value).toInt()}x"
@@ -442,7 +435,7 @@ class FiftyMmViewModel @JvmOverloads constructor(
                         String.format(java.util.Locale.US, "%.1fx", _zoomRatio.value)
                     }
                     val entity = FilmFrameEntity(
-                        rollNumber = rollNum,
+                        rollNumber = 1,
                         frameIndex = nextIndex,
                         imagePath = path,
                         createdAtMillis = System.currentTimeMillis(),
@@ -461,13 +454,13 @@ class FiftyMmViewModel @JvmOverloads constructor(
                 if (!prefs.autoAdvanceFilm) {
                     _needsManualAdvance.value = true
                 }
-                _statusBanner.value = "Đã lưu khung hình vào cuộn phim #${prefs.activeRollNumber}"
+                _statusBanner.value = "Đã lưu ảnh vào cuộn phim"
                 viewModelScope.launch(Dispatchers.IO) {
                     cloudSyncRepo?.syncFilmFrame(
                         FilmFrameEntity(
                             id = frameId,
-                            rollNumber = prefs.activeRollNumber,
-                            frameIndex = (dao.countFramesInRoll(prefs.activeRollNumber)).coerceIn(1, 36),
+                            rollNumber = 1,
+                            frameIndex = dao.countFramesInRoll(1).coerceAtLeast(1),
                             imagePath = "",
                             createdAtMillis = System.currentTimeMillis(),
                             focalLengthLabel = if (kotlin.math.abs(_zoomRatio.value - kotlin.math.round(_zoomRatio.value)) < 0.05f) {
@@ -503,11 +496,11 @@ class FiftyMmViewModel @JvmOverloads constructor(
                         prefix = "import"
                     )
                     bitmap.recycle()
-                    val currentCount = dao.countFramesInRoll(prefs.activeRollNumber)
+                    val nextIndex = dao.countFramesInRoll(1) + 1
                     dao.insertFrame(
                         FilmFrameEntity(
-                            rollNumber = prefs.activeRollNumber,
-                            frameIndex = (currentCount + 1).coerceAtMost(36),
+                            rollNumber = 1,
+                            frameIndex = nextIndex,
                             imagePath = path,
                             createdAtMillis = System.currentTimeMillis(),
                             focalLengthLabel = "Import",
@@ -645,7 +638,7 @@ class FiftyMmViewModel @JvmOverloads constructor(
         _critiqueState.value = CritiqueUiState.Idle
     }
 
-    fun reviewRollWithAi(rollNumber: Int, frames: List<FilmFrameEntity>) {
+    fun reviewRollWithAi(frames: List<FilmFrameEntity>) {
         if (frames.isEmpty()) return
         viewModelScope.launch {
             _rollReviewState.value = RollReviewUiState.Loading
@@ -657,11 +650,11 @@ class FiftyMmViewModel @JvmOverloads constructor(
                     )
                     return@launch
                 }
-                val summaryLines = frames.map { f ->
+                val summaryLines = frames.mapIndexed { idx, f ->
                     val scoreText = f.aiScore?.let { "$it/100" } ?: "Chưa chấm"
-                    "Khung #${f.frameIndex}: ${f.focalLengthLabel}, ${f.filmStockName}, Lưới ${f.gridUsedName}, Điểm $scoreText"
+                    "Ảnh #${frames.size - idx}: ${f.focalLengthLabel}, ${f.filmStockName}, Lưới ${f.gridUsedName}, Điểm $scoreText"
                 }
-                val review = aiRepo.reviewFilmRoll(rollNumber, frames.size, summaryLines)
+                val review = aiRepo.reviewFilmRoll(frames.size, summaryLines)
                 _rollReviewState.value = RollReviewUiState.Success(review)
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Roll review timed out", e)
@@ -685,17 +678,6 @@ class FiftyMmViewModel @JvmOverloads constructor(
         } else {
             e.localizedMessage ?: fallback
         }
-    }
-
-    fun startNewFilmRoll() {
-        val nextRoll = preferences.value.activeRollNumber + 1
-        updatePreferences { it.copy(activeRollNumber = nextRoll) }
-        viewModelScope.launch {
-            cloudSyncRepo?.upsertUserProfile(preferences.value.copy(activeRollNumber = nextRoll))
-        }
-        _rollReviewState.value = RollReviewUiState.Idle
-        _needsManualAdvance.value = false
-        _statusBanner.value = "Đã lắp cuộn phim mới (36 kiểu)"
     }
 
     fun syncCloudNow() {
